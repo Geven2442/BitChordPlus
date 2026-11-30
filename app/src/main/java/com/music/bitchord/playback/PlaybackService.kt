@@ -11269,6 +11269,8 @@ private val TRUSTED_CONTROLLER_PACKAGES = setOf(
     "com.google.android.googlequicksearchbox",
     "com.google.android.projection.gearhead",
     "com.google.android.wearable.app",
+    // Samsung One Hand Operation+ side-gesture pad: its media buttons.
+    "com.samsung.android.sidegesturepad",
 )
 
 /**
