@@ -2361,18 +2361,6 @@ class PlaybackService : MediaLibraryService() {
                     .setDisplayName(getString(R.string.start_radio))
                     .build()
             }
-        val revert = current
-            ?.takeIf {
-                it.hasYouTubeOriginal() &&
-                    it.localUri == null &&
-                    !OriginalVersion.isPinned(it.videoId)
-            }
-            ?.let {
-                CommandButton.Builder(CommandButton.ICON_SYNC)
-                    .setSessionCommand(revertToOriginalCommand)
-                    .setDisplayName(getString(R.string.revert_to_original))
-                    .build()
-            }
         // Flips the lyric and the "title · artist" line in the car, so the order
         // can be changed from the dashboard without picking up the phone.
         val swapLines = if (!AppSettings.carLyrics.value) null else {
@@ -2391,7 +2379,7 @@ class PlaybackService : MediaLibraryService() {
                 .setDisplayName(getString(R.string.car_translation_only))
                 .build()
         }
-        return notificationButtons() + listOfNotNull(station, revert, swapLines, translationOnly)
+        return notificationButtons() + listOfNotNull(translationOnly, swapLines, station)
     }
 
     /** Android Auto / Automotive controllers currently connected to the session. */
