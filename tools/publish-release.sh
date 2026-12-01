@@ -24,6 +24,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=$(cat releases/TAG)
+          # APKs over 100 MB can't be pushed to git, so they arrive as releases/split/<name>/part-*; join them.
+          for dir in releases/split/*/; do
+            [ -d "$dir" ] || continue
+            name=$(basename "$dir")
+            cat "$dir"part-* > "releases/$name"
+          done
+          rm -rf releases/split
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" releases/*.apk --clobber
             gh release edit "$tag" --notes-file releases/NOTES.md
@@ -32,7 +39,15 @@ jobs:
           fi
 YML
 # The in-app updater only downloads assets named BitChord-*.apk.
-cp "$apk" "$d/releases/BitChord-Plus-${tag#v}.apk"; [ -n "$tvapk" ] && cp "$tvapk" "$d/releases/BitChordTV-Plus-${tag#v}.apk"
+# GitHub rejects pushed files over 100 MB, so bigger APKs are split into 48 MB parts and re-joined by the workflow.
+add_apk() { # <src> <name>
+  if [ "$(stat -c %s "$1")" -gt 90000000 ]; then
+    mkdir -p "$d/releases/split/$2"; split -b 48M -d -a 2 "$1" "$d/releases/split/$2/part-"
+  else
+    cp "$1" "$d/releases/$2"
+  fi
+}
+add_apk "$apk" "BitChord-Plus-${tag#v}.apk"; [ -n "$tvapk" ] && add_apk "$tvapk" "BitChordTV-Plus-${tag#v}.apk"
 echo "$tag" > "$d/releases/TAG"; cp "$notes" "$d/releases/NOTES.md"
 cd "$d" && git init -q -b release-upload && git add -A \
   && git -c user.name=Geven2442 -c user.email=noreply@users.noreply.github.com commit -q -m "release upload $tag" \
