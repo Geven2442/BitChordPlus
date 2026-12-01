@@ -53,7 +53,7 @@ import com.music.bitchord.ui.tv.theme.TvType
 // Discord Rich Presence is hidden on TV for now; TvDiscordDialog is kept for when it returns.
 private enum class SettingsSheet { Theme, RefreshRate, Equalizer, Scrobbling, LyricsSources, Update, About }
 
-private const val DefaultBlurb = "Playback, sound and display preferences for BitChord on this TV."
+private const val DefaultBlurb = "這台電視上的播放、音效與顯示偏好設定。"
 
 /**
  * Settings, as tvOS lays it out: the app on the left with a plain description of
@@ -133,37 +133,37 @@ fun TvSettingsScreen(
             contentPadding = PaddingValues(end = TvDimensions.SafeMarginHorizontal, bottom = 38.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            item { TvListHeader("Account") }
+            item { TvListHeader("帳號") }
             item {
                 TvListRow(
                     title = "YouTube Music",
-                    value = if (signedIn) account?.name ?: "Signed In" else "Sign In",
-                    onFocused = { blurb = "Your library, playlists and recommendations come from this account." },
+                    value = if (signedIn) account?.name ?: "已登入" else "登入",
+                    onFocused = { blurb = "你的資料庫、播放清單與推薦內容都來自這個帳號。" },
                     onClick = onOpenAccount,
                 )
             }
 
-            item { TvListHeader("Playback") }
+            item { TvListHeader("播放") }
             item {
                 TvListRow(
-                    title = "Automix",
+                    title = "自動混音",
                     // Its models are fetched on first use; until then songs crossfade normally.
                     value = when (val models = automixModels) {
                         is com.music.bitchord.playback.smart.AutomixModels.State.Downloading ->
-                            if (automix) "Downloading ${(models.fraction * 100).toInt()}%" else onOff(false)
+                            if (automix) "下載中 ${(models.fraction * 100).toInt()}%" else onOff(false)
                         com.music.bitchord.playback.smart.AutomixModels.State.Failed ->
-                            if (automix) "Download failed" else onOff(false)
+                            if (automix) "下載失敗" else onOff(false)
                         else -> onOff(automix)
                     },
-                    onFocused = { blurb = "Blends one song into the next, matched to their tempo." },
+                    onFocused = { blurb = "依節奏把一首歌銜接到下一首。" },
                     onClick = { AppSettings.setSmartFadeEnabled(!automix) },
                 )
             }
             item {
                 TvListRow(
-                    title = "Crossfade",
-                    value = if (crossfade > 0) "$crossfade s" else "Off",
-                    onFocused = { blurb = "Fades each song out as the next one fades in. Select to change the length." },
+                    title = "淡入淡出",
+                    value = if (crossfade > 0) "$crossfade s" else "關",
+                    onFocused = { blurb = "一首淡出時下一首淡入，選取可調整長度。" },
                     onClick = {
                         AppSettings.setCrossfadeSeconds(
                             when (crossfade) {
@@ -178,35 +178,35 @@ fun TvSettingsScreen(
             }
             item {
                 TvListRow(
-                    title = "Autoplay",
+                    title = "自動播放",
                     value = onOff(autoplay),
-                    onFocused = { blurb = "When the queue ends, keeps playing music similar to what you were listening to." },
+                    onFocused = { blurb = "佇列播完後，自動播放與你正在聽的相似音樂。" },
                     onClick = { AppSettings.setAutoplay(!autoplay) },
                 )
             }
             item {
                 TvListRow(
-                    title = "Skip Silence",
+                    title = "跳過靜音",
                     value = onOff(skipSilence),
-                    onFocused = { blurb = "Skips over silent stretches at the start and end of songs." },
+                    onFocused = { blurb = "跳過歌曲開頭與結尾的靜音。" },
                     onClick = { AppSettings.setSkipSilence(!skipSilence) },
                 )
             }
 
-            item { TvListHeader("Sound") }
+            item { TvListHeader("音效") }
             item {
                 TvListRow(
-                    title = "Equalizer",
+                    title = "均衡器",
                     value = onOff(eqEnabled),
-                    onFocused = { blurb = "Shape the sound with presets or seven bands of your own." },
+                    onFocused = { blurb = "用預設或自訂七個頻段調整音色。" },
                     onClick = { sheet = SettingsSheet.Equalizer },
                 )
             }
             item {
                 TvListRow(
-                    title = "Spatial Audio",
+                    title = "空間音訊",
                     value = onOff(spatial),
-                    onFocused = { blurb = "Widens stereo music using the TV's audio virtualizer, where it has one." },
+                    onFocused = { blurb = "若電視支援，會用音訊虛擬器加寬立體聲。" },
                     onClick = {
                         TvSettings.setSpatialAudioEnabled(!spatial)
                         TvSpatialAudioEngine.setEnabled(!spatial)
@@ -215,9 +215,9 @@ fun TvSettingsScreen(
             }
             item {
                 TvListRow(
-                    title = "Sound Check",
+                    title = "音量平衡",
                     value = onOff(loudness),
-                    onFocused = { blurb = "Plays every song at the same perceived loudness." },
+                    onFocused = { blurb = "讓每首歌的聽感音量一致。" },
                     onClick = { AppSettings.setLoudnessNormalization(!loudness) },
                 )
             }
@@ -225,67 +225,67 @@ fun TvSettingsScreen(
                 TvListRow(
                     title = "USB DAC",
                     value = onOff(usbDac),
-                    onFocused = { blurb = "Sends audio straight to a connected USB DAC, unchanged, when one is attached." },
+                    onFocused = { blurb = "有連接 USB DAC 時，直接輸出原始音訊。" },
                     onClick = { AppSettings.setPreferUsbDac(!usbDac) },
                 )
             }
 
-            item { TvListHeader("Now Playing") }
+            item { TvListHeader("正在播放") }
             item {
                 TvListRow(
-                    title = "Synced Lyrics",
+                    title = "同步歌詞",
                     value = onOff(syncedLyrics),
-                    onFocused = { blurb = "Lyrics that follow along with the song, line by line." },
+                    onFocused = { blurb = "隨歌曲逐行同步捲動的歌詞。" },
                     onClick = { AppSettings.setSyncedLyrics(!syncedLyrics) },
                 )
             }
             item {
                 TvListRow(
-                    title = "Lyrics Sources",
+                    title = "歌詞來源",
                     value = "${lyricsSources.size} On",
-                    onFocused = { blurb = "Choose which lyric databases to ask, and in what order." },
+                    onFocused = { blurb = "選擇要使用哪些歌詞來源與順序。" },
                     onClick = { sheet = SettingsSheet.LyricsSources },
                 )
             }
             item {
                 TvListRow(
-                    title = "Motion Artwork",
+                    title = "動態封面",
                     value = onOff(canvas),
-                    onFocused = { blurb = "Plays a song's looping video artwork behind the player, when it has one." },
+                    onFocused = { blurb = "若歌曲有動態封面，會在播放器背後循環播放。" },
                     onClick = { AppSettings.setAnimatedCanvas(!canvas) },
                 )
             }
             item {
                 TvListRow(
-                    title = "Motion Artwork in Lyrics",
+                    title = "歌詞頁動態封面",
                     value = onOff(lyricsCanvas),
-                    onFocused = { blurb = "Keeps the video artwork playing behind full-screen lyrics." },
+                    onFocused = { blurb = "全螢幕歌詞背後持續播放動態封面。" },
                     onClick = { TvSettings.setTvLyricsCanvasEnabled(!lyricsCanvas) },
                 )
             }
             item {
                 TvListRow(
-                    title = "Stats for Nerds",
+                    title = "詳細統計",
                     value = onOff(nerdStats),
-                    onFocused = { blurb = "Shows the codec, bitrate and sample rate of what's playing." },
+                    onFocused = { blurb = "顯示目前播放的編碼、位元率與取樣率。" },
                     onClick = { AppSettings.setShowNerdStats(!nerdStats) },
                 )
             }
 
-            item { TvListHeader("Display") }
+            item { TvListHeader("顯示") }
             item {
                 TvListRow(
-                    title = "Appearance",
+                    title = "外觀",
                     value = AppThemeOption.fromId(themeId).title,
-                    onFocused = { blurb = "The background behind BitChord's pages." },
+                    onFocused = { blurb = "BitChord+ 各頁面的背景。" },
                     onClick = { sheet = SettingsSheet.Theme },
                 )
             }
             item {
                 TvListRow(
-                    title = "Player Background",
+                    title = "播放器背景",
                     value = playerStyle.label,
-                    onFocused = { blurb = "What Now Playing shows behind the song: the artwork's colours, or AMOLED's pure black." },
+                    onFocused = { blurb = "正在播放頁面的背景：封面色彩，或 AMOLED 純黑。" },
                     onClick = {
                         val styles = TvPlayerStyle.entries
                         TvSettings.setTvPlayerStyle(styles[(playerStyle.ordinal + 1) % styles.size])
@@ -294,9 +294,9 @@ fun TvSettingsScreen(
             }
             item {
                 TvListRow(
-                    title = "Interface Size",
+                    title = "介面大小",
                     value = "${(uiScale * 100).toInt()}%",
-                    onFocused = { blurb = "Makes everything larger or smaller. Select to step through sizes." },
+                    onFocused = { blurb = "放大或縮小所有內容，選取可切換大小。" },
                     onClick = {
                         val steps = listOf(0.8f, 0.9f, 1f, 1.1f, 1.2f, 1.3f)
                         val next = steps.firstOrNull { it > uiScale + 0.01f } ?: steps.first()
@@ -306,59 +306,59 @@ fun TvSettingsScreen(
             }
             item {
                 TvListRow(
-                    title = "Refresh Rate",
+                    title = "更新率",
                     value = refreshRate.label.substringBefore(" ("),
-                    onFocused = { blurb = "How often the screen redraws while you browse." },
+                    onFocused = { blurb = "瀏覽時畫面更新的頻率。" },
                     onClick = { sheet = SettingsSheet.RefreshRate },
                 )
             }
             item {
                 TvListRow(
-                    title = "Reduce Motion",
+                    title = "減少動態效果",
                     value = onOff(reduceMotion),
-                    onFocused = { blurb = "Calms the moving background and other decorative animation." },
+                    onFocused = { blurb = "減少移動背景與其他裝飾動畫。" },
                     onClick = { AppSettings.setReduceAnimation(!reduceMotion) },
                 )
             }
             item {
                 TvListRow(
-                    title = "Reduce Transparency",
+                    title = "減少透明效果",
                     value = onOff(reduceTransparency),
-                    onFocused = { blurb = "Replaces blurred backgrounds with solid ones. Helps on slower TVs." },
+                    onFocused = { blurb = "把模糊背景換成純色，較慢的電視會更順。" },
                     onClick = { AppSettings.setReduceDynamicBlur(!reduceTransparency) },
                 )
             }
 
-            item { TvListHeader("Connections") }
+            item { TvListHeader("連接") }
             item {
                 TvListRow(
-                    title = "Scrobbling",
-                    onFocused = { blurb = "Last.fm and ListenBrainz." },
+                    title = "音樂紀錄 (Scrobble)",
+                    onFocused = { blurb = "Last.fm 與 ListenBrainz。" },
                     onClick = { sheet = SettingsSheet.Scrobbling },
                 )
             }
 
-            item { TvListHeader("General") }
+            item { TvListHeader("一般") }
             if (update != null) {
                 item {
                     TvListRow(
-                        title = "Software Update",
+                        title = "軟體更新",
                         value = "${update?.version.orEmpty()} Available",
-                        onFocused = { blurb = "Download and install the new version of BitChord for TV." },
+                        onFocused = { blurb = "下載並安裝新版 BitChord+ 電視版。" },
                         onClick = { sheet = SettingsSheet.Update },
                     )
                 }
             }
             item {
                 TvListRow(
-                    title = "Set Up Again",
-                    onFocused = { blurb = "Go through the first-time setup again." },
+                    title = "重新設定",
+                    onFocused = { blurb = "重新跑一次首次設定。" },
                     onClick = onRunSetupAgain,
                 )
             }
             item {
                 TvListRow(
-                    title = "About",
+                    title = "關於",
                     value = BuildConfig.VERSION_NAME,
                     onFocused = { blurb = DefaultBlurb },
                     onClick = { sheet = SettingsSheet.About },
@@ -379,4 +379,4 @@ fun TvSettingsScreen(
     }
 }
 
-private fun onOff(value: Boolean) = if (value) "On" else "Off"
+private fun onOff(value: Boolean) = if (value) "開" else "關"

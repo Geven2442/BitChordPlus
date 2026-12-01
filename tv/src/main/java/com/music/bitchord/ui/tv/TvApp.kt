@@ -85,11 +85,11 @@ import kotlinx.coroutines.delay
 
 /** The tabs of the top bar. Now Playing is a tab too, but it opens the player rather than a page. */
 enum class TvDestination(val label: String) {
-    HOME("Home"),
-    EXPLORE("Explore"),
-    LIBRARY("Library"),
-    SEARCH("Search"),
-    SETTINGS("Settings"),
+    HOME("首頁"),
+    EXPLORE("探索"),
+    LIBRARY("資料庫"),
+    SEARCH("搜尋"),
+    SETTINGS("設定"),
 }
 
 /** A pushed album, playlist or artist page. */
@@ -244,7 +244,7 @@ fun TvApp(
                     sessionAuthenticated = true
                     showAccountDialog = false
                 },
-                allowPhoneSignIn = false,
+                allowPhoneSignIn = true,
             )
         }
 
@@ -602,21 +602,21 @@ private fun TvTopBar(
                 )
             }
             TvTabPill(
-                label = "Now Playing",
+                label = "正在播放",
                 selected = false,
                 modifier = downToContent,
                 onClick = onOpenNowPlaying,
             )
             TvTabIcon(
                 icon = Icons.Rounded.Search,
-                contentDescription = "Search",
+                contentDescription = "搜尋",
                 selected = destination == TvDestination.SEARCH,
                 onClick = { onSelect(TvDestination.SEARCH) },
                 modifier = downToContent.then(if (destination == TvDestination.SEARCH) Modifier.focusRequester(tabFocus) else Modifier),
             )
             TvTabIcon(
                 icon = Icons.Rounded.Settings,
-                contentDescription = "Settings",
+                contentDescription = "設定",
                 selected = destination == TvDestination.SETTINGS,
                 onClick = { onSelect(TvDestination.SETTINGS) },
                 modifier = downToContent.then(if (destination == TvDestination.SETTINGS) Modifier.focusRequester(tabFocus) else Modifier),
@@ -644,7 +644,7 @@ private fun TvAvatarButton(
         if (imageUrl.isNullOrBlank()) {
             Icon(
                 imageVector = Icons.Rounded.Person,
-                contentDescription = "Account",
+                contentDescription = "帳號",
                 tint = TvGlass.TextSecondary,
                 modifier = Modifier.size(18.dp),
             )

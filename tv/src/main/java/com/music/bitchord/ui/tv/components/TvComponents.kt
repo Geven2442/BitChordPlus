@@ -317,7 +317,7 @@ fun TvErrorState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(text = "Couldn't Load", style = TvType.Title.copy(fontSize = 19.sp), color = TvGlass.TextPrimary)
+        Text(text = "無法載入", style = TvType.Title.copy(fontSize = 19.sp), color = TvGlass.TextPrimary)
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = message,
@@ -327,7 +327,7 @@ fun TvErrorState(
             modifier = Modifier.widthIn(max = 416.dp),
         )
         Spacer(modifier = Modifier.height(19.dp))
-        TvButton(text = "Try Again", onClick = onRetry)
+        TvButton(text = "再試一次", onClick = onRetry)
     }
 }
 

@@ -151,7 +151,7 @@ fun TvSearchScreen(
                 TvTextField(
                     value = query,
                     onValueChange = viewModel::onQueryChange,
-                    placeholder = "Artists, Songs, Albums and More",
+                    placeholder = "演出者、歌曲、專輯等",
                     leadingIcon = Icons.Rounded.Search,
                     imeAction = ImeAction.Search,
                     onImeAction = {
@@ -227,8 +227,8 @@ fun TvSearchScreen(
             is UiState.Success -> if (deduped.isEmpty()) {
                 item(key = "empty") {
                     TvEmptyState(
-                        title = "No Results",
-                        message = "Nothing matched “$query”. Check the spelling or try other words.",
+                        title = "沒有結果",
+                        message = "找不到符合「$query」的結果，請檢查拼字或換個關鍵字。",
                         modifier = Modifier.height(256.dp),
                     )
                 }
@@ -270,8 +270,8 @@ private fun LazyListScope.idleContent(
     if (history.isEmpty()) {
         item(key = "idleEmpty") {
             TvEmptyState(
-                title = "Search BitChord",
-                message = "Find songs, albums, artists and playlists.",
+                title = "搜尋 BitChord+",
+                message = "尋找歌曲、專輯、演出者與播放清單。",
                 modifier = Modifier.height(240.dp),
             )
         }
@@ -279,8 +279,8 @@ private fun LazyListScope.idleContent(
     }
     item(key = "recentTitle") {
         TvShelfTitle(
-            title = "Recent Searches",
-            trailing = { TvButton(text = "Clear", onClick = onClearHistory) },
+            title = "最近搜尋",
+            trailing = { TvButton(text = "清除", onClick = onClearHistory) },
             modifier = Modifier.padding(top = 6.dp, bottom = 5.dp),
         )
     }
@@ -329,19 +329,19 @@ private fun LazyListScope.groupedResults(
     val browse = results.filterIsInstance<SearchResult.Browse>().map { it.item }
 
     item(key = "top") {
-        TvShelf(title = "Top Results", items = results.take(10), key = { it.resultKey() }) { result ->
+        TvShelf(title = "最佳結果", items = results.take(10), key = { it.resultKey() }) { result ->
             ResultLockup(result, onPlaySong, onOpen, onSongMenu)
         }
     }
     if (songs.isNotEmpty()) {
-        item(key = "songsTitle") { TvShelfTitle(title = "Songs") }
+        item(key = "songsTitle") { TvShelfTitle(title = "歌曲") }
         songGrid(songs.take(12), onPlaySong, onSongMenu, keyPrefix = "song")
     }
     listOf(
-        BrowseType.ARTIST to "Artists",
-        BrowseType.ALBUM to "Albums",
-        BrowseType.PLAYLIST to "Playlists",
-        BrowseType.OTHER to "More",
+        BrowseType.ARTIST to "演出者",
+        BrowseType.ALBUM to "專輯",
+        BrowseType.PLAYLIST to "播放清單",
+        BrowseType.OTHER to "更多",
     ).forEach { (type, title) ->
         val group = browse.filter { it.type == type }
         if (group.isNotEmpty()) {

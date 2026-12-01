@@ -228,10 +228,10 @@ private fun TvReleaseContent(
                 is UiState.Error -> item(key = "error") {
                     if (songsState.message.contains("permission", ignoreCase = true)) {
                         TvEmptyState(
-                            title = "Allow Access to Music",
-                            message = "BitChord needs permission to read music on this TV and on connected USB drives.",
+                            title = "允許存取音樂",
+                            message = "BitChord+ 需要權限讀取這台電視與已連接 USB 隨身碟中的音樂。",
                             modifier = Modifier.height(224.dp),
-                            action = { TvButton(text = "Allow Access", onClick = onRequestPermission) },
+                            action = { TvButton(text = "允許存取", onClick = onRequestPermission) },
                         )
                     } else {
                         TvErrorState(message = songsState.message, onRetry = onRetry, modifier = Modifier.height(224.dp))
@@ -240,8 +240,8 @@ private fun TvReleaseContent(
                 is UiState.Success -> if (songs.isEmpty()) {
                     item(key = "empty") {
                         TvEmptyState(
-                            title = "No Songs",
-                            message = "There's nothing to play here yet.",
+                            title = "沒有歌曲",
+                            message = "這裡還沒有可播放的內容。",
                             modifier = Modifier.height(208.dp),
                         )
                     }
@@ -264,7 +264,7 @@ private fun TvReleaseContent(
             // the playlist's own — as the phone does.
             if (suggested.isNotEmpty()) {
                 item(key = "suggestedTitle") {
-                    TvShelfTitle(title = "Suggestions", modifier = Modifier.padding(top = 24.dp, bottom = 6.dp))
+                    TvShelfTitle(title = "推薦", modifier = Modifier.padding(top = 24.dp, bottom = 6.dp))
                 }
                 itemsIndexed(suggested, key = { index, song -> "s:${song.videoId}#$index" }) { index, song ->
                     TvTrackLine(

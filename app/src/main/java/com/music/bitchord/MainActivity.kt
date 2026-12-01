@@ -449,6 +449,7 @@ class MainActivity : AppCompatActivity() {
         // the request already standing by the time BitChordApp first reads it.
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
+        com.music.bitchord.auth.TvLoginLink.consume(this, intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         setContent {
@@ -557,6 +558,7 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
+        com.music.bitchord.auth.TvLoginLink.consume(this, intent)
         MusicLink.consume(intent)
     }
 }

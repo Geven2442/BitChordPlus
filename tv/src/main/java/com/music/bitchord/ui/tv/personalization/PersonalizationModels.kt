@@ -11,17 +11,17 @@ enum class AppThemeOption(
 ) {
     DYNAMIC_ARTWORK(
         id = "dynamic_artwork",
-        title = "Artwork",
+        title = "封面",
         description = "Dark, softly tinted by the artwork of what's playing.",
     ),
     MIDNIGHT(
         id = "midnight",
-        title = "Midnight",
+        title = "午夜",
         description = "A deep navy background.",
     ),
     PURE_BLACK(
         id = "pure_black",
-        title = "Pure Black",
+        title = "純黑",
         description = "True black, for OLED screens.",
     );
 

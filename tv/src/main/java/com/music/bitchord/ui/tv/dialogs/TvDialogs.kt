@@ -179,28 +179,28 @@ fun TvAccountDialog(
             )
         }
         AccountDialogMode.SignInChoose -> TvDialog(
-            title = "Sign In to YouTube Music",
-            message = "Your library, playlists and recommendations follow your account.",
+            title = "登入 YouTube Music",
+            message = "你的資料庫、播放清單與推薦都會跟著帳號走。",
             onDismissRequest = backFromSignIn,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 TvListRow(
-                    title = "Sign In on This TV",
-                    subtitle = "Use the remote to sign in to Google.",
+                    title = "在這台電視上登入",
+                    subtitle = "用遙控器登入 Google。",
                     leadingIcon = Icons.Rounded.Tv,
                     modifier = Modifier.tvInitialFocus(),
                     onClick = { mode = AccountDialogMode.SignInTv },
                 )
                 TvListRow(
-                    title = "Sign In with Your Phone",
-                    subtitle = "Scan a code with a phone on the same Wi-Fi.",
+                    title = "用手機登入",
+                    subtitle = "用同一個 Wi-Fi 的手機掃描 QR 碼。",
                     leadingIcon = Icons.Rounded.PhoneAndroid,
                     onClick = { mode = AccountDialogMode.SignInPhone },
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
             TvDialogButton(
-                text = if (googleAccounts.isNotEmpty() || signedIn) "Back" else "Not Now",
+                text = if (googleAccounts.isNotEmpty() || signedIn) "返回" else "稍後",
                 onClick = backFromSignIn,
             )
         }
@@ -239,7 +239,7 @@ private fun TvProfileSwitcher(
                 listOf(
                     account to YouTubeProfile(
                         profileId = "default:${account.accountId}",
-                        name = account.name.ifBlank { "Personal" },
+                        name = account.name.ifBlank { "個人" },
                         handle = account.email,
                     )
                 )
@@ -275,8 +275,8 @@ private fun TvProfileSwitcher(
     val unlockPair = pendingUnlockProfile
     if (unlockPair != null) {
         TvPinDialog(
-            title = "Enter 4-Digit PIN",
-            message = "Profile is locked. Enter PIN for ${unlockPair.second.name}",
+            title = "輸入 4 位數 PIN",
+            message = "檔案已鎖定，請輸入 ${unlockPair.second.name} 的 PIN",
             errorMessage = unlockError,
             throttleKey = unlockPair.second.profileId,
             onPinEntered = { entered ->
@@ -301,8 +301,8 @@ private fun TvProfileSwitcher(
     val unlockSettingsPair = pendingUnlockSettingsProfile
     if (unlockSettingsPair != null) {
         TvPinDialog(
-            title = "Enter 4-Digit PIN",
-            message = "Profile is locked. Enter PIN for ${unlockSettingsPair.second.name}",
+            title = "輸入 4 位數 PIN",
+            message = "檔案已鎖定，請輸入 ${unlockSettingsPair.second.name} 的 PIN",
             errorMessage = unlockSettingsError,
             throttleKey = unlockSettingsPair.second.profileId,
             onPinEntered = { entered ->
@@ -363,7 +363,7 @@ private fun TvProfileSwitcher(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
-                    text = if (allProfiles.isEmpty()) "Sign In" else "Who's watching?",
+                    text = if (allProfiles.isEmpty()) "登入" else "誰在看？",
                     style = TvType.Title.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
                     color = TvGlass.TextPrimary,
                     textAlign = TextAlign.Center,
@@ -443,7 +443,7 @@ private fun TvProfileSwitcher(
                     Spacer(modifier = Modifier.height(28.dp))
 
                     TvButton(
-                        text = "Cancel",
+                        text = "取消",
                         onClick = onDismiss,
                     )
                 }
@@ -505,7 +505,7 @@ private fun TvProfileCard(
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = profile.name.ifBlank { account.name.ifBlank { "Account" } },
+            text = profile.name.ifBlank { account.name.ifBlank { "帳號" } },
             style = TvType.CardTitle.copy(fontWeight = FontWeight.Bold),
             color = if (focused) TvGlass.OnPlatter else TvGlass.TextPrimary,
             maxLines = 1,
@@ -560,7 +560,7 @@ private fun TvProfileSettingsButton(
     ) {
         Icon(
             imageVector = Icons.Rounded.Settings,
-            contentDescription = "Account Settings",
+            contentDescription = "帳號設定",
             tint = if (focused) TvGlass.OnPlatter else TvGlass.TextPrimary,
             modifier = Modifier.size(18.dp),
         )
@@ -584,8 +584,8 @@ private fun TvAccountSettingsDialog(
     when (pinMode) {
         PinMode.Set -> {
             TvPinDialog(
-                title = "Set 4-Digit PIN",
-                message = "Create a 4-digit PIN for ${profile.name}",
+                title = "設定 4 位數 PIN",
+                message = "為 ${profile.name} 建立 4 位數 PIN",
                 errorMessage = pinError,
                 onPinEntered = { entered ->
                     tempPin = entered
@@ -598,8 +598,8 @@ private fun TvAccountSettingsDialog(
         }
         PinMode.Confirm -> {
             TvPinDialog(
-                title = "Confirm 4-Digit PIN",
-                message = "Re-enter your 4-digit PIN",
+                title = "確認 4 位數 PIN",
+                message = "再輸入一次 4 位數 PIN",
                 errorMessage = pinError,
                 onPinEntered = { entered ->
                     if (entered == tempPin) {
@@ -619,8 +619,8 @@ private fun TvAccountSettingsDialog(
         }
         PinMode.Remove -> {
             TvPinDialog(
-                title = "Turn Off App Lock",
-                message = "Enter current 4-digit PIN to remove lock",
+                title = "關閉應用程式鎖",
+                message = "輸入目前的 4 位數 PIN 以解除鎖定",
                 errorMessage = pinError,
                 throttleKey = profile.profileId,
                 onPinEntered = { entered ->
@@ -640,8 +640,8 @@ private fun TvAccountSettingsDialog(
         }
         PinMode.SignOut -> {
             TvPinDialog(
-                title = "Sign Out",
-                message = "Enter 4-digit PIN to sign out ${profile.name}",
+                title = "登出",
+                message = "輸入 4 位數 PIN 以登出 ${profile.name}",
                 errorMessage = pinError,
                 throttleKey = profile.profileId,
                 onPinEntered = { entered ->
@@ -667,7 +667,7 @@ private fun TvAccountSettingsDialog(
                 account.profiles.isEmpty()
 
             TvDialog(
-                title = profile.name.ifBlank { account.name.ifBlank { "Account Settings" } },
+                title = profile.name.ifBlank { account.name.ifBlank { "帳號設定" } },
                 message = profile.handle.ifBlank { account.email.ifBlank { null } },
                 onDismissRequest = onDismiss,
             ) {
@@ -685,9 +685,9 @@ private fun TvAccountSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     TvListRow(
-                        title = "App Lock (4-Digit PIN)",
-                        subtitle = if (isLocked) "Profile lock is On" else "Profile lock is Off",
-                        value = if (isLocked) "On" else "Off",
+                        title = "應用程式鎖（4 位數 PIN）",
+                        subtitle = if (isLocked) "檔案鎖：開" else "檔案鎖：關",
+                        value = if (isLocked) "開" else "關",
                         leadingIcon = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                         onClick = {
                             pinError = null
@@ -697,8 +697,8 @@ private fun TvAccountSettingsDialog(
 
                     if (isFirstProfile) {
                         TvListRow(
-                            title = "Sign Out",
-                            subtitle = "Remove this account from TV",
+                            title = "登出",
+                            subtitle = "從電視移除此帳號",
                             destructive = true,
                             leadingIcon = Icons.AutoMirrored.Rounded.Logout,
                             onClick = {
@@ -717,7 +717,7 @@ private fun TvAccountSettingsDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                TvDialogButton(text = "Done", onClick = onDismiss, initialFocus = true)
+                TvDialogButton(text = "完成", onClick = onDismiss, initialFocus = true)
             }
         }
     }
@@ -768,7 +768,7 @@ private fun TvPinDialog(
             isInputBlocked = true
             val sec = ceil(remainingMs / 1000.0).toInt()
             val timeStr = TvPinThrottle.formatDuration(sec)
-            throttleText = "Try again in $timeStr"
+            throttleText = "請在 $timeStr 後再試"
             delay(remainingMs)
             isInputBlocked = false
             throttleText = null
@@ -789,7 +789,7 @@ private fun TvPinDialog(
                 if (delayMs > 0L) {
                     val sec = ceil(delayMs / 1000.0).toInt()
                     val timeStr = TvPinThrottle.formatDuration(sec)
-                    throttleText = "Try again in $timeStr"
+                    throttleText = "請在 $timeStr 後再試"
                     isInputBlocked = true
                     cooldownTrigger = System.currentTimeMillis()
                 } else {
@@ -1011,7 +1011,7 @@ private fun TvPinDialog(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 TvButton(
-                    text = "Cancel",
+                    text = "取消",
                     onClick = onDismiss,
                     modifier = Modifier.focusRequester(cancelFocusRequester),
                 )
@@ -1039,7 +1039,7 @@ private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit) {
         onDispose { TvAuthServer.stop() }
     }
 
-    TvDialog(title = "Sign In with Your Phone", width = 576.dp, onDismissRequest = onBack) {
+    TvDialog(title = "用手機登入", width = 576.dp, onDismissRequest = onBack) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(29.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1061,7 +1061,7 @@ private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit) {
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
-        TvDialogButton(text = "Back", onClick = onBack, initialFocus = true, modifier = Modifier.width(256.dp))
+        TvDialogButton(text = "返回", onClick = onBack, initialFocus = true, modifier = Modifier.width(256.dp))
     }
 }
 
@@ -1110,19 +1110,19 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Sign In to YouTube Music",
+                        text = "登入 YouTube Music",
                         style = TvType.Headline,
                         color = TvGlass.TextPrimary,
                     )
                     Text(
-                        text = "Press Back for Done or Cancel",
+                        text = "按返回鍵可完成或取消",
                         style = TvType.Caption,
                         color = TvGlass.TextTertiary,
                     )
                 }
-                TvButton(text = "Cancel", onClick = onBack)
+                TvButton(text = "取消", onClick = onBack)
                 Spacer(modifier = Modifier.width(10.dp))
-                TvButton(text = "Done", isPrimary = true, onClick = { capture++ }, modifier = Modifier.focusRequester(doneFocus))
+                TvButton(text = "完成", isPrimary = true, onClick = { capture++ }, modifier = Modifier.focusRequester(doneFocus))
             }
             Box(
                 modifier = Modifier
@@ -1153,18 +1153,18 @@ fun TvDiscordDialog(onDismiss: () -> Unit) {
 
     TvDialog(
         title = "Discord",
-        message = "Show what you're listening to in your Discord status.",
+        message = "在 Discord 狀態顯示你正在聽的歌。",
         onDismissRequest = onDismiss,
     ) {
         TvTextField(
             value = token,
             onValueChange = { token = it },
-            placeholder = "Discord Token",
+            placeholder = "Discord 權杖",
             modifier = Modifier.tvInitialFocus(),
         )
         Spacer(modifier = Modifier.height(16.dp))
         TvDialogButton(
-            text = if (enabled) "Turn Off" else "Turn On",
+            text = if (enabled) "關閉" else "開啟",
             enabled = enabled || token.isNotBlank(),
             onClick = {
                 AppSettings.setDiscordToken(token)
@@ -1173,7 +1173,7 @@ fun TvDiscordDialog(onDismiss: () -> Unit) {
             },
         )
         Spacer(modifier = Modifier.height(6.dp))
-        TvDialogButton(text = "Cancel", onClick = onDismiss)
+        TvDialogButton(text = "取消", onClick = onDismiss)
     }
 }
 
@@ -1185,8 +1185,8 @@ fun TvScrobbleDialog(onDismiss: () -> Unit) {
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsState()
 
     TvDialog(
-        title = "Scrobbling",
-        message = "Connect these on the BitChord phone app; the TV uses the same accounts.",
+        title = "音樂紀錄 (Scrobble)",
+        message = "請在手機版 BitChord 連接，電視會使用相同帳號。",
         onDismissRequest = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1204,27 +1204,27 @@ fun TvScrobbleDialog(onDismiss: () -> Unit) {
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
-        TvDialogButton(text = "OK", onClick = onDismiss, initialFocus = true)
+        TvDialogButton(text = "確定", onClick = onDismiss, initialFocus = true)
     }
 }
 
 @Composable
 fun TvAboutDialog(onDismiss: () -> Unit) {
-    TvDialog(title = "BitChord", message = "Version ${BuildConfig.VERSION_NAME}", onDismissRequest = onDismiss) {
+    TvDialog(title = "BitChord", message = "版本 ${BuildConfig.VERSION_NAME}", onDismissRequest = onDismiss) {
         TvAppMark(size = 77.dp, modifier = Modifier.padding(bottom = 21.dp))
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            TvListRow(title = "Kushagra Singh", value = "Creator", enabled = false, onClick = {})
-            TvListRow(title = "Nithyanantha", value = "TV App", enabled = false, onClick = {})
+            TvListRow(title = "Kushagra Singh", value = "作者", enabled = false, onClick = {})
+            TvListRow(title = "Nithyanantha", value = "電視版", enabled = false, onClick = {})
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "Free software under the GNU GPL v3. Not affiliated with YouTube or Google.",
+            text = "依 GNU GPL v3 授權的自由軟體，與 YouTube 或 Google 無關。",
             style = TvType.Caption,
             color = TvGlass.TextTertiary,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(18.dp))
-        TvDialogButton(text = "OK", onClick = onDismiss, initialFocus = true)
+        TvDialogButton(text = "確定", onClick = onDismiss, initialFocus = true)
     }
 }
 
@@ -1235,7 +1235,7 @@ fun TvRefreshRateDialog(onDismiss: () -> Unit) {
     val current by TvRefreshRateController.preference.collectAsState()
 
     TvDialog(
-        title = "Refresh Rate",
+        title = "更新率",
         message = "Now ${capabilities.currentPhysicalWidth} × ${capabilities.currentPhysicalHeight} at " +
             String.format(java.util.Locale.US, "%.0f Hz", capabilities.actualRefreshRateHz),
         onDismissRequest = onDismiss,
@@ -1264,7 +1264,7 @@ fun TvThemeDialog(onDismiss: () -> Unit) {
     val currentId by TvSettings.tvTheme.collectAsState()
     val current = AppThemeOption.fromId(currentId)
 
-    TvDialog(title = "Appearance", onDismissRequest = onDismiss) {
+    TvDialog(title = "外觀", onDismissRequest = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             AppThemeOption.entries.forEach { theme ->
                 TvListRow(
@@ -1295,8 +1295,8 @@ fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
     val order = remember(savedOrder) { LyricsSource.ordered(savedOrder) }
 
     TvDialog(
-        title = "Lyrics Sources",
-        message = "Select to turn a source on or off. Press Left or Right to move it up or down; the first is asked first.",
+        title = "歌詞來源",
+        message = "選取可開啟或關閉來源，按左右鍵調整順序，排在前面的優先使用。",
         width = 512.dp,
         onDismissRequest = onDismiss,
     ) {
@@ -1335,16 +1335,16 @@ fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
             }
             item(key = "wordFirst") {
                 TvListRow(
-                    title = "Prefer Word-Synced",
-                    subtitle = "Hold out for word-by-word lyrics before settling for line-by-line.",
-                    value = if (wordFirst) "On" else "Off",
+                    title = "優先逐字歌詞",
+                    subtitle = "先等逐字歌詞，找不到再用逐行歌詞。",
+                    value = if (wordFirst) "開" else "關",
                     onClick = { AppSettings.setPrioritizeSyllableSync(!wordFirst) },
                 )
             }
         }
         Spacer(modifier = Modifier.height(14.dp))
-        TvDialogButton(text = "Reset to Default", onClick = AppSettings::resetLyricsSourceSettings)
+        TvDialogButton(text = "還原預設", onClick = AppSettings::resetLyricsSourceSettings)
         Spacer(modifier = Modifier.height(6.dp))
-        TvDialogButton(text = "Done", onClick = onDismiss)
+        TvDialogButton(text = "完成", onClick = onDismiss)
     }
 }

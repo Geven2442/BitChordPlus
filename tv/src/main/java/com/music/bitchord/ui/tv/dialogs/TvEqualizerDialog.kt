@@ -119,9 +119,9 @@ fun TvEqualizerDialog(
         )
     }
 
-    TvDialog(title = "Equalizer", width = 512.dp, onDismissRequest = onDismiss) {
+    TvDialog(title = "均衡器", width = 512.dp, onDismissRequest = onDismiss) {
         TvListRow(
-            title = "Equalizer",
+            title = "均衡器",
             value = if (enabled) "On" else "Off",
             modifier = Modifier.tvInitialFocus(),
             onClick = { AppSettings.setEqualizerEnabled(!enabled) },
@@ -164,13 +164,13 @@ fun TvEqualizerDialog(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Up and down set a band. Select resets it.",
+                    text = "上下調整頻段，按選取可重設。",
                     style = TvType.Caption,
                     color = TvGlass.TextTertiary,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 TvButton(
-                    text = "Reset All",
+                    text = "全部重設",
                     onClick = {
                         AppSettings.setEqualizerBands(List(EqLayout.MANUAL_COUNT) { 0f })
                         AppSettings.setEqualizerPreset(EqualizerPreset.FLAT)

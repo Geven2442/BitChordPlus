@@ -247,6 +247,16 @@
                     android:pathPattern="/invite/......" />
             </intent-filter>
 
+            <!-- BitChord+ fork: "send my sign-in to the TV" link opened from the TV's sign-in page. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="bitchord"
+                    android:host="tvlogin" />
+            </intent-filter>
+
             <!-- Custom scheme for Listen Together invites on custom server deployments. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

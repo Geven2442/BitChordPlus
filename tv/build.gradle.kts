@@ -85,15 +85,26 @@ android {
     defaultConfig {
         // Its own id, so the TV app is a separate install from the phone app
         // rather than an upgrade over it (or under it).
-        applicationId = "com.music.bitchord.tv"
+        applicationId = "com.geven.bitchordplus.tv"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "1.10.1"
+        versionCode = rootProject.extra["bitchordVersionCode"] as Int
+        versionName = rootProject.extra["bitchordVersionName"] as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Offline builds: point CMake's FetchContent at local checkouts
+        // (local.properties: oboe.dir / libusb.dir) instead of downloading.
+        externalNativeBuild {
+            cmake {
+                listOfNotNull(
+                    localProps.getProperty("oboe.dir")?.let { "-DFETCHCONTENT_SOURCE_DIR_OBOE=$it" },
+                    localProps.getProperty("libusb.dir")?.let { "-DFETCHCONTENT_SOURCE_DIR_LIBUSB=$it" },
+                ).takeIf { it.isNotEmpty() }?.let { arguments += it }
+            }
+        }
 
         // Last.fm credentials are supplied locally and never committed.
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastfmApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -158,7 +169,7 @@ android {
     productFlavors {
         create("dev") {
             dimension = "env"
-            applicationId = "com.dev.bitchord.tv"
+            applicationId = "com.geven.bitchordplus.tv.dev"
             resValue("string", "app_name", "BitChord TV")
         }
         create("prod") {
@@ -306,6 +317,10 @@ val newPipeExtractorStripped = tasks.register<org.gradle.api.tasks.bundling.Jar>
 }
 
 dependencies {
+    // Lyric translation (shared app sources use ML Kit).
+    implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
     implementation(project(":shared"))
     implementation(project(":sharedUi"))
 
