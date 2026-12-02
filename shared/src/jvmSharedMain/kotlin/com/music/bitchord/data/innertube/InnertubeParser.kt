@@ -733,7 +733,7 @@ object InnertubeParser {
             }
         // On the "All" tab the first segment is the row type ("Song", "Video"),
         // not the artist — skip those so the subtitle reads like a credit.
-        val rowType = parts.firstOrNull { it.lowercase(Locale.ROOT) in TYPE_WORDS }?.lowercase(Locale.ROOT)
+        val rowType = parts.firstOrNull { it.lowercase(Locale.ROOT) in TYPE_WORDS }?.let(::canonicalTypeWord)
         // A track row on an album lists its play count where a search row
         // lists the artist, so a segment that reads as a tally is no credit.
         val artist = parts.firstOrNull {
@@ -883,7 +883,7 @@ object InnertubeParser {
         val parts = subtitle.split(" • ").filter { it.isNotBlank() }
         val duration = parts.lastOrNull()?.takeIf { it.matches(DURATION) }
         val rowType = parts.firstOrNull { it.lowercase(Locale.ROOT) in TYPE_WORDS }
-            ?.lowercase(Locale.ROOT)
+            ?.let(::canonicalTypeWord)
         val credits = creditsOf(subtitleRuns)
         val creditedArtists = artistNamesFromRuns(subtitleRuns)
         val artist = parts.firstOrNull {
@@ -1112,7 +1112,7 @@ object InnertubeParser {
         val parts = lines.flatMap { line ->
             line.joinToString("") { it.s("text").orEmpty() }.split(" • ", " · ").map(String::trim)
         }
-        if (parts.none { it.lowercase(Locale.ROOT) in RELEASE_WORDS }) return Credits()
+        if (parts.none { canonicalTypeWord(it) in RELEASE_WORDS }) return Credits()
 
         val credits = creditsOf(lines.flatten())
         val creditedArtists = lines.firstNotNullOfOrNull(::artistNamesFromRuns)
@@ -1769,10 +1769,30 @@ object InnertubeParser {
     )
     /** Header lines that name the artist, in either header shape. */
     private val HEADER_CREDIT_LINES = listOf("straplineTextOne", "subtitle")
+    /**
+     * The same type words as YouTube Music prints them when the account's
+     * language isn't English. Without these a zh-TW "歌曲 • 歌手" subtitle
+     * would take "歌曲" for the artist. Each maps back to its English word so
+     * the rest of the parser only ever compares against English.
+     */
+    private val LOCALIZED_TYPE_WORDS = mapOf(
+        "歌曲" to "song", "曲" to "song", "노래" to "song",
+        "影片" to "video", "视频" to "video", "動画" to "video", "동영상" to "video",
+        "專輯" to "album", "专辑" to "album", "アルバム" to "album", "앨범" to "album",
+        "單曲" to "single", "单曲" to "single", "シングル" to "single", "싱글" to "single",
+        "演出者" to "artist", "藝人" to "artist", "艺人" to "artist", "アーティスト" to "artist", "아티스트" to "artist",
+        "播放清單" to "playlist", "播放列表" to "playlist", "歌单" to "playlist", "プレイリスト" to "playlist", "재생목록" to "playlist",
+        "播客" to "podcast", "ポッドキャスト" to "podcast", "팟캐스트" to "podcast",
+        "單集" to "episode", "单集" to "episode", "剧集" to "episode", "エピソード" to "episode", "에피소드" to "episode",
+    )
+    private fun canonicalTypeWord(word: String): String {
+        val lower = word.trim().lowercase(Locale.ROOT)
+        return LOCALIZED_TYPE_WORDS[lower] ?: lower
+    }
     private val TYPE_WORDS = setOf(
         "song", "video", "album", "single", "ep", "artist",
         "playlist", "podcast", "episode",
-    )
+    ) + LOCALIZED_TYPE_WORDS.keys
     /**
      * Flags a browse card as video content: "50 videos" in a subtitle
      * (instead of "50 songs"), or the word right in a title like
