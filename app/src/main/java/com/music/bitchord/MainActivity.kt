@@ -220,6 +220,7 @@ import com.music.bitchord.playback.autoplaySectionStart
 import com.music.bitchord.playback.beginRadioQueue
 import com.music.bitchord.playback.commitRadioQueue
 import com.music.bitchord.playback.moveQueueEntryToUser
+import com.music.bitchord.playback.moveQueueEntryToContext
 import com.music.bitchord.playback.replayFromHistory
 import com.music.bitchord.playback.QueueScreenUndo
 import com.music.bitchord.playback.removeQueueItemWithUndo
@@ -2809,6 +2810,9 @@ private fun BitChordApp(
                 if (c != null && queueSong != null) scope.launch { c.removeQueueItemWithUndo(index, queueSong) }
             },
             onQueueSwipeToQueue = { index, queueSong -> controller?.moveQueueEntryToUser(index, queueSong) ?: false },
+            onQueueMoveToContext = { index, queueSong, target ->
+                controller?.moveQueueEntryToContext(index, queueSong, target) ?: false
+            },
             onQueueBulkAction = performQueueBulkAction,
             onQueueRemoveEntries = { entries ->
                 controller?.removeQueueEntriesWithUndo(entries)

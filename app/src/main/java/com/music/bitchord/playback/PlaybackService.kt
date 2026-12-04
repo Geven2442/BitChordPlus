@@ -287,6 +287,15 @@ const val EXTRA_QUEUE_MOVE_ENTRY = "bitchord.queueMove.entry"
 const val EXTRA_QUEUE_MOVE_MEDIA = "bitchord.queueMove.media"
 
 /**
+ * BitChord+ fork: a queue-screen drag that carries a "Playing next" row down
+ * into the context section ("Next from …"). Same index/entry/media extras as
+ * [ACTION_QUEUE_MOVE_TO_USER], plus [EXTRA_QUEUE_MOVE_TARGET]: the timeline
+ * index the row should land in front of.
+ */
+const val ACTION_QUEUE_MOVE_TO_CONTEXT = "com.music.bitchord.action.QUEUE_MOVE_TO_CONTEXT"
+const val EXTRA_QUEUE_MOVE_TARGET = "bitchord.queueMove.target"
+
+/**
  * Play a history row again from the queue screen, keeping later history as
  * history. Takes the same index/entry/media extras as [ACTION_QUEUE_MOVE_TO_USER].
  */
@@ -874,6 +883,7 @@ class PlaybackService : MediaLibraryService() {
     private val carTranslationOnlyCommand = SessionCommand(ACTION_CAR_TRANSLATION_ONLY, Bundle.EMPTY)
     private val queueDragCommand = SessionCommand(ACTION_QUEUE_DRAG, Bundle.EMPTY)
     private val queueMoveToUserCommand = SessionCommand(ACTION_QUEUE_MOVE_TO_USER, Bundle.EMPTY)
+    private val queueMoveToContextCommand = SessionCommand(ACTION_QUEUE_MOVE_TO_CONTEXT, Bundle.EMPTY)
     private val queueReplayHistoryCommand = SessionCommand(ACTION_QUEUE_REPLAY_HISTORY, Bundle.EMPTY)
     private val queueMoveMutex = Mutex()
     private val queueRemoveUndoCommand = SessionCommand(ACTION_QUEUE_REMOVE_WITH_UNDO, Bundle.EMPTY)
@@ -3399,6 +3409,63 @@ class PlaybackService : MediaLibraryService() {
         val from = (0 until activePlayer.mediaItemCount)
             .filter { activePlayer.getMediaItemAt(it) === original }.singleOrNull() ?: return false
         if (!activePlayer.replayFromHistory(from)) return false
+        player?.let(::saveQueueSnapshotImmediately)
+        return true
+    }
+
+    /**
+     * BitChord+ fork: the reverse of [moveQueueEntryToUser]. A "Playing next"
+     * row dragged down into the context section becomes a context row at the
+     * spot it was dropped, so Clear queue no longer takes it and it plays in
+     * line with the album or playlist. It carries no canonical index: shuffle
+     * keeps such rows where they are rather than placing them by source order.
+     */
+    private suspend fun moveQueueEntryToContext(args: Bundle): Boolean {
+        val state = ListenTogether.state.value
+        if (state.controlsLocked || state.inParty) return false
+        val before = mediaSession?.player ?: return false
+        val requestedIndex = args.getInt(EXTRA_QUEUE_MOVE_INDEX, -1)
+        val requestedTarget = args.getInt(EXTRA_QUEUE_MOVE_TARGET, -1)
+        val entryId = args.getString(EXTRA_QUEUE_MOVE_ENTRY)
+        val mediaId = args.getString(EXTRA_QUEUE_MOVE_MEDIA)
+        val candidates = (0 until before.mediaItemCount).filter { index ->
+            val candidate = before.getMediaItemAt(index)
+            candidate.mediaId == mediaId && candidate.queueEntryId == entryId
+        }
+        val originalIndex = if (entryId != null) {
+            candidates.singleOrNull() ?: candidates.firstOrNull { it == requestedIndex }
+        } else candidates.firstOrNull { it == requestedIndex }
+        if (originalIndex == null || originalIndex <= before.currentMediaItemIndex) return false
+        val original = before.getMediaItemAt(originalIndex)
+        if (original.queueTier != QueueTier.USER_QUEUE) return false
+        // The target is read against the timeline the drag saw; it must still
+        // name a context row (or the slot just after the last one).
+        val targetBefore = requestedTarget.takeIf { it in (originalIndex + 1)..before.mediaItemCount } ?: return false
+        val anchorKey = (if (targetBefore < before.mediaItemCount) before.getMediaItemAt(targetBefore)
+            else before.getMediaItemAt(targetBefore - 1))
+        if (anchorKey.queueTier != QueueTier.CONTEXT) return false
+        val contextGeneration = boundedEditState.contextGeneration
+        if (!settleQueueUndoEdit() || ListenTogether.state.value.controlsLocked ||
+            ListenTogether.state.value.inParty || boundedEditState.contextGeneration != contextGeneration
+        ) return false
+        val activePlayer = mediaSession?.player ?: return false
+        val from = (0 until activePlayer.mediaItemCount)
+            .filter { activePlayer.getMediaItemAt(it) === original }.singleOrNull() ?: return false
+        if (from <= activePlayer.currentMediaItemIndex) return false
+        // Find the anchor again on the live player, in case the settle moved rows.
+        val anchorAt = (0 until activePlayer.mediaItemCount)
+            .filter { activePlayer.getMediaItemAt(it) === anchorKey }.singleOrNull() ?: return false
+        val insertBefore = if (targetBefore < before.mediaItemCount) anchorAt else anchorAt + 1
+        if (insertBefore <= from) return false
+        val item = activePlayer.getMediaItemAt(from)
+        activePlayer.replaceMediaItem(
+            from,
+            QueueShuffle.withQueueMetadata(item, newTier = QueueTier.CONTEXT, newCanonicalIndex = null),
+        )
+        // Removing the row first shifts everything after it up by one.
+        val dest = insertBefore - 1
+        if (dest != from) activePlayer.moveMediaItem(from, dest)
+        partySync?.onLocalIntent()
         player?.let(::saveQueueSnapshotImmediately)
         return true
     }
@@ -9778,6 +9845,7 @@ class PlaybackService : MediaLibraryService() {
                 .add(swapVersionCommand)
                 .add(queueDragCommand)
                 .add(queueMoveToUserCommand)
+                .add(queueMoveToContextCommand)
                 .add(queueReplayHistoryCommand)
                 .add(queueRemoveUndoCommand)
                 .add(queueRemoveEntriesUndoCommand)
@@ -9830,6 +9898,17 @@ class PlaybackService : MediaLibraryService() {
                                 )
                             }
                             SessionResult(if (success) SessionResult.RESULT_SUCCESS else SessionError.ERROR_INVALID_STATE)
+                        }
+                    }
+                }
+                ACTION_QUEUE_MOVE_TO_CONTEXT -> {
+                    val moveArgs = Bundle(args)
+                    return scope.future {
+                        queueMoveMutex.withLock {
+                            SessionResult(
+                                if (moveQueueEntryToContext(moveArgs)) SessionResult.RESULT_SUCCESS
+                                else SessionError.ERROR_INVALID_STATE,
+                            )
                         }
                     }
                 }

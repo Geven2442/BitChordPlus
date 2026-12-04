@@ -17,6 +17,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -355,6 +357,12 @@ internal fun InlineQueue(
     onSongMenu: (Int, Song) -> Unit = { _, _ -> },
     /** Null where the host can't move a row into Next in queue: swipes then only remove. */
     onSwipeToQueue: (suspend (Int, Song) -> Boolean)? = null,
+    /**
+     * BitChord+ fork: null keeps a "Playing next" drag inside its own section.
+     * Set, such a row can be dragged on down into the context section below;
+     * on drop it gets (timeline index, song, timeline index to land in front of).
+     */
+    onMoveToContext: (suspend (Int, Song, Int) -> Boolean)? = null,
     undoNotice: @Composable (HazeState) -> Unit = {},
     selection: QueueSelectionState? = null,
     onBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean = { _, _ -> false },
@@ -396,6 +404,10 @@ internal fun InlineQueue(
     val allTracks = remember(tracks) { tracks.rows }
     val latestTracks by rememberUpdatedState(tracks)
     val drag = rememberQueueDrag(listState, tracks, onMove, onDragActiveChange)
+    val crossScope = rememberCoroutineScope()
+    drag.onCross = if (onMoveToContext != null && !controlsLocked) {
+        { track, target -> crossScope.launch { onMoveToContext(track.timelineIndex, track.song, target) } }
+    } else null
     LaunchedEffect(tracks, selectionState.active) {
         selectionState.retain(allTracks)
         if (selectionState.active) drag.held?.let { drag.end(it.key) }
@@ -990,6 +1002,16 @@ private class QueueDrag(private val listState: LazyListState) {
     var tracks = QueueTracks.EMPTY
     var onMove: (Int, Int) -> Unit = { _, _ -> }
 
+    /**
+     * BitChord+ fork: set when a "Playing next" row may be dropped into the
+     * context section; called once on drop with the row and the timeline index
+     * it should land in front of.
+     */
+    var onCross: ((QueueTrack, Int) -> Unit)? = null
+
+    /** While the held row hangs over the context section: where it would land. */
+    private var crossTarget: Int? = null
+
     /** See [PartySync.beginQueueDrag]: a jam hears about the reorder once, on drop. */
     var onActiveChange: (Boolean) -> Unit = {}
 
@@ -1028,6 +1050,7 @@ private class QueueDrag(private val listState: LazyListState) {
         heldCenter = item.offset + item.size / 2f
         heldTop = item.offset.toFloat()
         awaiting = null
+        crossTarget = null
         held = track
         onActiveChange(true)
     }
@@ -1037,7 +1060,11 @@ private class QueueDrag(private val listState: LazyListState) {
     fun scrolled() = settle(0f)
 
     fun end(key: String) {
-        if (held?.key != key) return
+        val dropped = held
+        if (dropped?.key != key) return
+        val target = crossTarget
+        crossTarget = null
+        if (target != null) onCross?.invoke(dropped, target)
         held = null
         awaiting = null
         setAutoScroll(0f)
@@ -1050,6 +1077,9 @@ private class QueueDrag(private val listState: LazyListState) {
         val info = listState.layoutInfo
         val items = info.visibleItemsInfo
         val half = heldSize / 2f
+        // BitChord+ fork: a "Playing next" row may travel on into the context section.
+        val crossRows = if (section == QueueSection.USER && onCross != null) tracks.context else emptyList()
+        val reach = rows + crossRows
 
         // Stopped at the ends of its own section where those are on screen,
         // rather than running on past them into rows it can't trade with.
@@ -1057,7 +1087,7 @@ private class QueueDrag(private val listState: LazyListState) {
         rows.firstOrNull()?.let { first ->
             items.firstOrNull { it.key == first.key }?.let { center = center.coerceAtLeast(it.offset + half) }
         }
-        rows.lastOrNull()?.let { last ->
+        reach.lastOrNull()?.let { last ->
             items.firstOrNull { it.key == last.key }?.let { center = center.coerceAtMost(it.offset + it.size - half) }
         }
         heldCenter = center
@@ -1066,9 +1096,34 @@ private class QueueDrag(private val listState: LazyListState) {
         val viewportEnd = info.viewportEndOffset - info.afterContentPadding
         heldTop = top.coerceIn(minTop, (viewportEnd - heldSize).toFloat().coerceAtLeast(minTop))
 
+        if (crossRows.isNotEmpty()) {
+            // Below the last "Playing next" row (or past where the context
+            // section starts): no swaps — the drop decides where it lands.
+            val lastUser = rows.lastOrNull()?.let { last -> items.firstOrNull { it.key == last.key } }
+            val firstContext = items.firstOrNull { it.key == crossRows.first().key }
+            val boundary = lastUser?.let { (it.offset + it.size).toFloat() } ?: firstContext?.offset?.toFloat()
+            val crossing = when {
+                boundary != null -> center > boundary
+                else -> crossTarget != null
+            }
+            if (crossing) {
+                aimAutoScroll(top, key, reach)
+                val nearest = items
+                    .filter { item -> crossRows.any { it.key == item.key } }
+                    .minByOrNull { abs(it.offset + it.size / 2f - center) }
+                if (nearest != null) {
+                    val row = crossRows.first { it.key == nearest.key }
+                    crossTarget = if (center > nearest.offset + nearest.size / 2f) row.timelineIndex + 1
+                    else row.timelineIndex
+                }
+                return
+            }
+            crossTarget = null
+        }
+
         // Its slot is out of view: nothing to swap against until the list brings it back.
         val dragged = items.firstOrNull { it.key == key } ?: return setAutoScroll(0f)
-        aimAutoScroll(top, key, rows)
+        aimAutoScroll(top, key, if (crossRows.isNotEmpty()) reach else rows)
 
         // A swap already sent but not laid out yet — deciding another off the
         // old layout would send the same one twice.

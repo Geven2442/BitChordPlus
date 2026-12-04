@@ -353,6 +353,24 @@ suspend fun MediaController.moveQueueEntryToUser(index: Int, song: Song): Boolea
         false
     }
 
+/** BitChord+ fork: a "Playing next" row dragged down into the context section. */
+suspend fun MediaController.moveQueueEntryToContext(index: Int, song: Song, target: Int): Boolean =
+    try {
+        sendCustomCommand(
+            SessionCommand(ACTION_QUEUE_MOVE_TO_CONTEXT, Bundle.EMPTY),
+            bundleOf(
+                EXTRA_QUEUE_MOVE_INDEX to index,
+                EXTRA_QUEUE_MOVE_ENTRY to song.queueEntryId,
+                EXTRA_QUEUE_MOVE_MEDIA to song.videoId,
+                EXTRA_QUEUE_MOVE_TARGET to target,
+            ),
+        ).await().resultCode == SessionResult.RESULT_SUCCESS
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
 /**
  * A queue-screen tap on a history row: played again at the playhead, keeping
  * later history as history. False when the service left the queue as it was
