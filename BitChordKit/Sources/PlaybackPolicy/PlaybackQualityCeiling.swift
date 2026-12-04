@@ -76,7 +76,9 @@ public final class PlaybackQualityCeiling: Observable, @unchecked Sendable {
     /// `DirectSourceGate.isActive`): a party seeks every member to the host's position and expects
     /// the track to be there, and a start held for the sources would leave this phone behind.
     public var currentRequest: StreamRequest {
-        let (directSource, inParty) = lock.withLock { (directSource, inParty) }
+        // Two reads rather than one tuple: Xcode 26's type checker crashes on the tuple form.
+        let directSource = lock.withLock { self.directSource }
+        let inParty = lock.withLock { self.inParty }
         return .playback(effectiveQuality, directSource: inParty ? .off : directSource)
     }
 
