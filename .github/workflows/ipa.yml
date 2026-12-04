@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ipa-${{ github.ref }}
@@ -55,6 +55,22 @@ jobs:
         with:
           name: build-log
           path: build.log
+
+      # The newest IPA also goes to the `ios-builds` branch (one commit, force-pushed), so it has a
+      # plain download link: https://github.com/<owner>/<repo>/raw/ios-builds/BitChordPlus-iOS.ipa
+      - name: Publish to the ios-builds branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir pub
+          cp build/*.ipa pub/BitChordPlus-iOS.ipa
+          ls build/*.ipa | xargs -n1 basename > pub/VERSION.txt
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD >> pub/VERSION.txt
+          cd pub
+          git init -q -b ios-builds
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "BitChord+ iOS build $(head -1 VERSION.txt)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ios-builds
 
       - uses: actions/upload-artifact@v4
         with:
