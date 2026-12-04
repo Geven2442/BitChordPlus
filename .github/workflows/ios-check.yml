@@ -1,0 +1,12 @@
+name: ios-toolchain-check
+on:
+  push:
+    branches: [ios-toolchain-check]
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - run: sw_vers
+      - run: xcodebuild -version
+      - run: swift --version
+      - run: xcodebuild -showsdks | grep -i ios
