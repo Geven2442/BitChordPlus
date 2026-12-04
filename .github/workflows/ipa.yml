@@ -1,0 +1,52 @@
+# BitChord+ iOS: build an unsigned (ad-hoc) IPA for AltStore / SideStore / Sideloadly
+# on every push to the `ios` branch, and keep it as a workflow artifact.
+name: Build IPA
+
+on:
+  push:
+    branches: [ios]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XC=$(ls -d /Applications/Xcode_2[7-9]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XC" ] || XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XC"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+
+      - name: Show tools
+        run: |
+          xcodebuild -version
+          sysctl -n hw.ncpu
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: spm-${{ hashFiles('BitChordKit/Package.resolved', 'BitChord.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Build IPA
+        run: |
+          set -o pipefail
+          JOBS=$(sysctl -n hw.ncpu) zsh scripts/make-ipa.sh 2>&1 | tail -200
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: build/*.ipa
+          retention-days: 30

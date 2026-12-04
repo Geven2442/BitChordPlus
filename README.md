@@ -249,3 +249,12 @@ BitChord for iOS is an independent, community-driven third-party audio player an
 ## License
 
 BitChord for iOS is licensed under the [GNU General Public License v3.0](LICENSE). It is a port of BitChord for Android, which is GPL-3.0, so the port carries the same license. The files ported from Orchard remain under the [GNU Affero General Public License v3.0](LICENSES/AGPL-3.0.txt), as their headers state. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the full list.
+
+---
+
+## BitChord+ for iOS (fork)
+
+This branch is BitChord+'s iOS build: a fork of [maanya145/BitChord-iOS](https://github.com/maanya145/BitChord-iOS)
+(itself an iOS port of [kushagrasinghx/BitChord](https://github.com/kushagrasinghx/BitChord)), kept under GPL-3.0.
+It uses its own bundle ID (`com.geven.bitchordplus`) and app group, so it installs next to the original.
+Unsigned IPAs are built by `.github/workflows/ipa.yml` for sideloading with AltStore, SideStore or Sideloadly.
