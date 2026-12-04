@@ -737,7 +737,7 @@ object InnertubeParser {
         // A track row on an album lists its play count where a search row
         // lists the artist, so a segment that reads as a tally is no credit.
         val artist = parts.firstOrNull {
-            !it.matches(DURATION) && it.lowercase(Locale.ROOT) !in TYPE_WORDS && !it.matches(TALLY)
+            !it.matches(DURATION) && !isNonCredit(it) && !it.matches(TALLY)
         }
 
         // The artist/album names in the subtitle carry browse endpoints; pull
@@ -887,7 +887,7 @@ object InnertubeParser {
         val credits = creditsOf(subtitleRuns)
         val creditedArtists = artistNamesFromRuns(subtitleRuns)
         val artist = parts.firstOrNull {
-            !it.matches(DURATION) && it.lowercase(Locale.ROOT) !in TYPE_WORDS && !it.matches(TALLY)
+            !it.matches(DURATION) && !isNonCredit(it) && !it.matches(TALLY)
         }
         val thumbnails = renderer.o("thumbnail").o("musicThumbnailRenderer")
             .o("thumbnail").a("thumbnails")
@@ -1120,7 +1120,7 @@ object InnertubeParser {
         // An artist YouTube has no page for is named in the same line without
         // a link to follow, leaving the name as the only thing to go on.
         val name = parts.firstOrNull {
-            it.isNotBlank() && it.lowercase(Locale.ROOT) !in TYPE_WORDS && !it.matches(TALLY) &&
+            it.isNotBlank() && !isNonCredit(it) && !it.matches(TALLY) &&
                 !it.matches(YEAR) && !it.matches(DURATION)
         }
         return credits.copy(artistName = name)
@@ -1724,7 +1724,7 @@ object InnertubeParser {
     fun artistFromSubtitle(subtitle: String): String {
         val parts = subtitle.split(" • ").map(String::trim).filter { it.isNotBlank() }
         return parts.firstOrNull {
-            it.lowercase() !in TYPE_WORDS && !it.matches(TALLY) && !it.matches(DURATION)
+            !isNonCredit(it) && !it.matches(TALLY) && !it.matches(DURATION)
         } ?: subtitle
     }
 
@@ -1788,6 +1788,23 @@ object InnertubeParser {
     private fun canonicalTypeWord(word: String): String {
         val lower = word.trim().lowercase(Locale.ROOT)
         return LOCALIZED_TYPE_WORDS[lower] ?: lower
+    }
+    /**
+     * Watch-status badges YouTube Music puts at the front of a video's subtitle
+     * once it has been played ("播放完畢 • PocatsStudio"). Like the type words
+     * they are no credit, so a row that opens with one must not name it as the
+     * artist. Lower-cased, matched whole.
+     */
+    private val STATUS_WORDS = setOf(
+        "watched", "played", "finished", "finished watching",
+        "播放完畢", "已播放完畢", "已播放", "已觀看", "已看完", "已看過",
+        "播放完毕", "已播放完毕", "已观看", "已看过",
+        "視聴済み", "再生済み", "시청 완료", "재생됨",
+    )
+    /** True for a subtitle segment that is a type or status label, not a name. */
+    private fun isNonCredit(segment: String): Boolean {
+        val lower = segment.trim().lowercase(Locale.ROOT)
+        return lower in TYPE_WORDS || lower in STATUS_WORDS
     }
     private val TYPE_WORDS = setOf(
         "song", "video", "album", "single", "ep", "artist",
