@@ -696,7 +696,8 @@ extension LyricsPreferences {
             offsetMs: settings.lyricsOffsetMs,
             translationLanguage: settings.translationLanguage,
             blurUnfocusedLines: settings.lyricsBlur,
-            paxSenixAPIKey: settings.paxSenixApiKey
+            paxSenixAPIKey: settings.paxSenixApiKey,
+            toTraditional: settings.lyricsToTraditional && AppLanguage.current().code == "zh-Hant"
         )
     }
 }

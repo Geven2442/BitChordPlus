@@ -98,7 +98,7 @@ public final class LyricsSession {
             // these lyrics were written into this exact file, for this exact recording.
             if let file = track.localFileURL, let found = await embedded(file) {
                 guard let self, self.generation == generation else { return }
-                self.lines = found
+                self.lines = self.prepared(found)
                 self.source = nil
                 self.isChecked = true
                 return
@@ -111,7 +111,7 @@ public final class LyricsSession {
             let found = await repository.lyrics(for: track, preferences: preferences, onEvent: onEvent)
             guard let self, self.generation == generation, !Task.isCancelled else { return }
             let selected = self.selectedSource.flatMap { self.results[$0] } ?? found
-            self.lines = selected?.lines
+            self.lines = self.prepared(selected?.lines)
             self.source = selected?.source
             self.isChecked = true
         }
@@ -200,8 +200,14 @@ public final class LyricsSession {
         }
     }
 
+    /// BitChord+ fork: Simplified lyrics in Traditional characters when the app asks for it.
+    private func prepared(_ lines: [LyricLine]?) -> [LyricLine]? {
+        guard let lines, currentPreferences.toTraditional else { return lines }
+        return LyricsScript.toTraditional(lines)
+    }
+
     private func show(_ result: LyricsResult) {
-        lines = result.lines
+        lines = prepared(result.lines)
         source = result.source
         isChecked = true
     }

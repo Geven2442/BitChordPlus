@@ -402,6 +402,12 @@ public final class AppSettings {
         didSet { write(.prioritizeSyllableSync, prioritizeSyllableSync) }
     }
 
+    /// BitChord+ fork: Simplified Chinese lyrics shown in Traditional characters while the app is
+    /// in Traditional Chinese. On by default, as on Android.
+    public var lyricsToTraditional: Bool = true {
+        didSet { write(.lyricsToTraditional, lyricsToTraditional) }
+    }
+
     /// User-issued credential for api.paxsenix.org (Keychain). Set with ``setPaxSenixApiKey(_:)``,
     /// which strips a pasted "Bearer " prefix.
     public private(set) var paxSenixApiKey: String = "" {
@@ -946,6 +952,7 @@ public final class AppSettings {
         lyricsSources = readLyricsSources()
         lyricsSourceOrder = Self.completedOrder(Self.parseNames(readString(.lyricsSourceOrder)))
         prioritizeSyllableSync = readBool(.prioritizeSyllableSync, default: false)
+        lyricsToTraditional = readBool(.lyricsToTraditional, default: true)
         paxSenixApiKey = readCredential(.paxSenixApiKey)
 
         replayGenres = readBool(.replayGenres, default: true)

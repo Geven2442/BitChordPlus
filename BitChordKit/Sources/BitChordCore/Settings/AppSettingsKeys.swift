@@ -73,6 +73,7 @@ extension AppSettings {
         case lyricsSourcesSeen = "lyrics_sources_seen"
         case lyricsSourceOrder = "lyrics_source_order"
         case prioritizeSyllableSync = "prioritize_syllable_sync"
+        case lyricsToTraditional = "lyrics_to_traditional"
 
         // Library
         case replayGenres = "replay_genres"

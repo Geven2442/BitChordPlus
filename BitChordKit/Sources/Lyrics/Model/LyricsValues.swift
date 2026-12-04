@@ -67,6 +67,9 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
     public var blurUnfocusedLines: Bool
     /// User-issued credential for api.paxsenix.org (`paxSenixApiKey`); "Bearer " prefix optional.
     public var paxSenixAPIKey: String
+    /// BitChord+ fork: show Simplified Chinese lyrics in Traditional characters. The app sets it
+    /// only while its own language is Traditional Chinese and the setting is on.
+    public var toTraditional: Bool
 
     public init(
         syncedLyricsEnabled: Bool = true,
@@ -76,7 +79,8 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
         offsetMs: Int = 0,
         translationLanguage: String = "",
         blurUnfocusedLines: Bool = true,
-        paxSenixAPIKey: String = ""
+        paxSenixAPIKey: String = "",
+        toTraditional: Bool = false
     ) {
         self.syncedLyricsEnabled = syncedLyricsEnabled
         self.enabledSources = enabledSources
@@ -86,6 +90,7 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
         self.translationLanguage = translationLanguage
         self.blurUnfocusedLines = blurUnfocusedLines
         self.paxSenixAPIKey = paxSenixAPIKey
+        self.toTraditional = toTraditional
     }
 
     /// What a fresh install has.

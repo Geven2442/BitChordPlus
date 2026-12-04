@@ -357,6 +357,10 @@ final class PlayerController {
 
     @discardableResult
     func move(from: Int, to: Int) -> QueueEditResult { refusalNotice(queue.moveInQueue(from: from, to: to)) }
+    /// BitChord+ fork: a "Next in queue" row dropped into the album/playlist section.
+    func moveUserEntryToContext(from: Int, insertBefore: Int) -> QueueEditResult {
+        refusalNotice(queue.moveUserEntryToContext(from: from, insertBefore: insertBefore))
+    }
 
     @discardableResult
     func remove(at index: Int) -> QueueEditResult { refusalNotice(queue.removeFromQueue(at: index)) }

@@ -296,6 +296,9 @@ struct SettingsScreen: View {
         case .syncedLyrics:
             SettingsToggleRow(symbol: "text.alignleft", title: L10n.syncedLyrics,
                               subtitle: L10n.syncedLyricsSubtitle, isOn: $settings.syncedLyrics)
+        case .lyricsToTraditional:
+            SettingsToggleRow(symbol: "character.textbox", title: L10n.lyricsToTraditional,
+                              subtitle: L10n.lyricsToTraditionalSubtitle, isOn: $settings.lyricsToTraditional)
         case .lyricsBlur:
             SettingsToggleRow(symbol: "aqi.medium", title: L10n.blurUnfocusedLyrics,
                               subtitle: L10n.blurUnfocusedLyricsSubtitle, isOn: $settings.lyricsBlur)

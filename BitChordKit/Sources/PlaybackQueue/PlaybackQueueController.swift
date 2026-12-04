@@ -453,6 +453,27 @@ public final class PlaybackQueueController {
         return .done
     }
 
+    /// BitChord+ fork: a "Next in queue" row dragged down into the album/playlist section. It lands
+    /// in front of timeline row `insertBefore` (or after the last context row when that is the end
+    /// of the queue) and becomes part of the context, so Clear no longer takes it.
+    @discardableResult
+    public func moveUserEntryToContext(from: Int, insertBefore: Int) -> QueueEditResult {
+        guard !controlsLocked, !party.inParty else { return .refusedByHost }
+        let songs = state.songs
+        guard songs.indices.contains(from), from > state.currentIndex,
+              songs[from].queueTier == .userQueue,
+              insertBefore > from, insertBefore <= songs.count else { return .ignored }
+        let anchor = insertBefore < songs.count ? songs[insertBefore] : songs[insertBefore - 1]
+        guard anchor.queueTier == .context else { return .ignored }
+        onLocalIntent?()
+        var timeline = songs
+        var moved = timeline.remove(at: from)
+        moved.queueTier = .context
+        timeline.insert(moved, at: insertBefore - 1)
+        commit(timeline, currentIndex: state.currentIndex)
+        return .done
+    }
+
     /// "Clear": drops the tracks the user queued by hand. What's playing, the album and AutoPlay stay.
     @discardableResult
     public func clearUserQueue() -> QueueEditResult {

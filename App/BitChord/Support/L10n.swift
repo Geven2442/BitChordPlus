@@ -210,6 +210,8 @@ enum L10n {
     static var blocking: String { tr("blocking") }
     /// Blur unfocused lyrics
     static var blurUnfocusedLyrics: String { tr("blur_unfocused_lyrics") }
+    static var lyricsToTraditional: String { tr("lyrics_to_traditional") }
+    static var lyricsToTraditionalSubtitle: String { tr("lyrics_to_traditional_subtitle") }
     /// Keeps the spotlight on the current line
     static var blurUnfocusedLyricsSubtitle: String { tr("blur_unfocused_lyrics_subtitle") }
     /// Brand account
@@ -238,6 +240,7 @@ enum L10n {
     static var checking: String { tr("checking") }
     /// Chinese (Simplified)
     static var chinese: String { tr("chinese") }
+    static var chineseTraditional: String { tr("chinese_traditional") }
     /// Choose a channel
     static var chooseAChannel: String { tr("choose_a_channel") }
     /// Choose file

@@ -27,6 +27,8 @@ struct AppLanguage: Hashable, Identifiable {
         AppLanguage(code: "ja", name: { L10n.japanese }),
         AppLanguage(code: "ru", name: { L10n.russian }),
         AppLanguage(code: "zh-Hans", name: { L10n.chinese }),
+        // BitChord+ fork: a Traditional Chinese catalog ships too.
+        AppLanguage(code: "zh-Hant", name: { L10n.chineseTraditional }),
         AppLanguage(code: "he", name: { L10n.hebrew }),
         AppLanguage(code: "it", name: { L10n.italian }),
         AppLanguage(code: "tr", name: { L10n.turkish }),
@@ -50,12 +52,12 @@ struct AppLanguage: Hashable, Identifiable {
         let language = Locale.Language(identifier: identifier)
         guard let code = language.languageCode?.identifier else { return nil }
         if code == "zh" {
-            // Only the Simplified catalog ships; Traditional Chinese falls through to English
-            // rather than being shown the wrong script.
+            // BitChord+ fork: Traditional Chinese (zh-Hant, or zh in Taiwan, Hong Kong, Macau) gets
+            // its own catalog; every other Chinese gets the Simplified one.
             let script = language.script?.identifier
             let region = language.region?.identifier
             let traditional = script == "Hant" || (script == nil && ["TW", "HK", "MO"].contains(region ?? ""))
-            return traditional ? nil : all.first { $0.code == "zh-Hans" }
+            return all.first { $0.code == (traditional ? "zh-Hant" : "zh-Hans") }
         }
         return all.first { $0.code == code }
     }

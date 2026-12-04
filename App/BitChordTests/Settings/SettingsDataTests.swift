@@ -79,7 +79,7 @@ final class AppLanguageTests: XCTestCase {
 
     func testTheSixteenLanguagesInAndroidsOrderAllShip() {
         XCTAssertEqual(AppLanguage.all.map(\.code),
-                       ["en", "es", "fr", "de", "pl", "pt", "id", "hi", "ja", "ru", "zh-Hans", "he", "it", "tr", "th", "vi"])
+                       ["en", "es", "fr", "de", "pl", "pt", "id", "hi", "ja", "ru", "zh-Hans", "zh-Hant", "he", "it", "tr", "th", "vi"])
         XCTAssertEqual(Set(AppLanguage.all.map(\.code)), Set(LanguageBundle.supported))
     }
 
@@ -87,7 +87,7 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(AppLanguage.current(override: "ja", preferred: ["de-DE"]).code, "ja")
         XCTAssertEqual(AppLanguage.current(override: nil, preferred: ["pt-BR", "en"]).code, "pt")
         XCTAssertEqual(AppLanguage.current(override: nil, preferred: ["zh-Hans-CN"]).code, "zh-Hans")
-        XCTAssertEqual(AppLanguage.current(override: nil, preferred: ["zh-Hant-TW", "ko"]).code, "en")
+        XCTAssertEqual(AppLanguage.current(override: nil, preferred: ["zh-Hant-TW", "ko"]).code, "zh-Hant")
         XCTAssertEqual(AppLanguage.current(override: nil, preferred: ["ko-KR"]).code, "en")
     }
 

@@ -53,7 +53,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, syncedLyrics, lyricsBlur,
-         lyricsSources, translationLanguage
+         lyricsSources, translationLanguage, lyricsToTraditional
     // Storage
     case songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -150,6 +150,8 @@ enum SettingsCatalog {
                 row(.lyricsBlur, L10n.blurUnfocusedLyrics, "lyrics", "blur"),
                 row(.lyricsSources, L10n.lyricsSources, "lyrics", "lrclib", "musixmatch"),
                 row(.translationLanguage, L10n.translationLanguage, "lyrics", "translate"),
+                // BitChord+ fork
+                row(.lyricsToTraditional, L10n.lyricsToTraditional, "lyrics", "traditional", "simplified", "chinese"),
             ]
         }
 

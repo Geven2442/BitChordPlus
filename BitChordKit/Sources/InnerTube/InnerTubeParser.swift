@@ -599,11 +599,11 @@ public enum InnerTubeParser {
             }.first
         // On the "All" tab the first segment is the row type ("Song", "Video"), not the artist — skip
         // those so the subtitle reads like a credit.
-        let rowType = parts.first { typeWords.contains($0.lowercased()) }?.lowercased()
+        let rowType = parts.first { typeWords.contains($0.lowercased()) }.map(canonicalTypeWord)
         // A track row on an album lists its play count where a search row lists the artist, so a
         // segment that reads as a tally is no credit.
         let artist = parts.first {
-            !Patterns.duration.matches($0) && !typeWords.contains($0.lowercased()) && !Patterns.tally.matches($0)
+            !Patterns.duration.matches($0) && !isNonCredit($0) && !Patterns.tally.matches($0)
         }
 
         // The artist/album names in the subtitle carry browse endpoints; pull them out so the
@@ -654,11 +654,11 @@ public enum InnerTubeParser {
         let subtitle = subtitleRuns.map { $0.s("text") ?? "" }.joined()
         let parts = subtitle.splitText(" • ").filter { !$0.isBlankText }
         let duration = parts.last.flatMap { Patterns.duration.matches($0) ? $0 : nil }
-        let rowType = parts.first { typeWords.contains($0.lowercased()) }?.lowercased()
+        let rowType = parts.first { typeWords.contains($0.lowercased()) }.map(canonicalTypeWord)
         let credits = creditsOf(subtitleRuns)
         let creditedArtists = artistNamesFromRuns(subtitleRuns)
         let artist = parts.first {
-            !Patterns.duration.matches($0) && !typeWords.contains($0.lowercased()) && !Patterns.tally.matches($0)
+            !Patterns.duration.matches($0) && !isNonCredit($0) && !Patterns.tally.matches($0)
         }
         let thumbnails = renderer.o("thumbnail").o("musicThumbnailRenderer").o("thumbnail").a("thumbnails")
 
@@ -806,7 +806,7 @@ public enum InnerTubeParser {
         let parts = lines.flatMap { line in
             line.map { $0.s("text") ?? "" }.joined().splitText(anyOf: [" • ", " · "]).map(\.trimmedText)
         }
-        if !parts.contains(where: { releaseWords.contains($0.lowercased()) }) { return Credits() }
+        if !parts.contains(where: { releaseWords.contains(canonicalTypeWord($0)) }) { return Credits() }
 
         var credits = creditsOf(lines.flatMap { $0 })
         if let creditedArtists = lines.lazy.compactMap({ artistNamesFromRuns($0) }).first {
@@ -816,7 +816,7 @@ public enum InnerTubeParser {
         // An artist YouTube has no page for is named in the same line without a link to follow,
         // leaving the name as the only thing to go on.
         credits.artistName = parts.first {
-            !$0.isBlankText && !typeWords.contains($0.lowercased()) && !Patterns.tally.matches($0)
+            !$0.isBlankText && !isNonCredit($0) && !Patterns.tally.matches($0)
                 && !Patterns.year.matches($0) && !Patterns.duration.matches($0)
         }
         return credits
@@ -1170,7 +1170,7 @@ public enum InnerTubeParser {
     public static func artistFromSubtitle(_ subtitle: String) -> String {
         let parts = subtitle.splitText(" • ").map(\.trimmedText).filter { !$0.isBlankText }
         return parts.first {
-            !typeWords.contains($0.lowercased()) && !Patterns.tally.matches($0) && !Patterns.duration.matches($0)
+            !isNonCredit($0) && !Patterns.tally.matches($0) && !Patterns.duration.matches($0)
         } ?? subtitle
     }
 
@@ -1297,9 +1297,39 @@ public enum InnerTubeParser {
     private static let headerRenderers = ["musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer"]
     /// Header lines that name the artist, in either header shape.
     private static let headerCreditLines = ["straplineTextOne", "subtitle"]
-    private static let typeWords: Set<String> = [
-        "song", "video", "album", "single", "ep", "artist", "playlist", "podcast", "episode",
+    /// BitChord+ fork: the same type words as YouTube Music prints them when the account's language
+    /// isn't English. Without these a zh-TW "歌曲 • 歌手" subtitle takes "歌曲" for the artist. Each
+    /// maps back to its English word so the rest of the parser only compares against English.
+    private static let localizedTypeWords: [String: String] = [
+        "歌曲": "song", "曲": "song", "노래": "song",
+        "影片": "video", "视频": "video", "動画": "video", "동영상": "video",
+        "專輯": "album", "专辑": "album", "アルバム": "album", "앨범": "album",
+        "單曲": "single", "单曲": "single", "シングル": "single", "싱글": "single",
+        "演出者": "artist", "藝人": "artist", "艺人": "artist", "アーティスト": "artist", "아티스트": "artist",
+        "播放清單": "playlist", "播放列表": "playlist", "歌单": "playlist", "プレイリスト": "playlist", "재생목록": "playlist",
+        "播客": "podcast", "ポッドキャスト": "podcast", "팟캐스트": "podcast",
+        "單集": "episode", "单集": "episode", "剧集": "episode", "エピソード": "episode", "에피소드": "episode",
     ]
+    /// BitChord+ fork: watch-status badges YouTube Music puts at the front of a played video's
+    /// subtitle ("播放完畢 • PocatsStudio"). No credit either.
+    private static let statusWords: Set<String> = [
+        "watched", "played", "finished", "finished watching",
+        "播放完畢", "已播放完畢", "已播放", "已觀看", "已看完", "已看過",
+        "播放完毕", "已播放完毕", "已观看", "已看过",
+        "視聴済み", "再生済み", "시청 완료", "재생됨",
+    ]
+    private static func canonicalTypeWord(_ word: String) -> String {
+        let lower = word.trimmedText.lowercased()
+        return localizedTypeWords[lower] ?? lower
+    }
+    /// True for a subtitle segment that is a type or status label rather than a name.
+    private static func isNonCredit(_ segment: String) -> Bool {
+        let lower = segment.trimmedText.lowercased()
+        return typeWords.contains(lower) || statusWords.contains(lower)
+    }
+    private static let typeWords: Set<String> = Set([
+        "song", "video", "album", "single", "ep", "artist", "playlist", "podcast", "episode",
+    ]).union(localizedTypeWords.keys)
 }
 
 /// One timed line of a YouTube caption transcript.

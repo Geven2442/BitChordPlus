@@ -62,24 +62,22 @@ struct QueuePanel: View {
                                 .moveDisabled(true)
                         }
                     }
-                    if !sections.user.isEmpty {
+                    // BitChord+ fork: "Next in queue" and "Next from …" share one ForEach, with the
+                    // second heading as a fixed row between them, so a queued row can be dragged
+                    // down past it into the album or playlist (see `moveAcross`).
+                    if !sections.user.isEmpty || !sections.context.isEmpty {
                         Section {
-                            QueueHeading(title: L10n.nextInQueue) {
-                                ClearQueueButton(locked: locked, font: .subheadline.weight(.semibold)) { clear() }
-                            }
-                            .padding(.top, 16)
-                            .padding(.bottom, 6)
-                            .queueHeadingRow()
-                            rows(sections.user, section: .user, locked: locked)
-                        }
-                    }
-                    if !sections.context.isEmpty {
-                        Section {
-                            QueueHeading(title: sections.contextTitle.map(L10n.nextFrom) ?? L10n.queue)
+                            if !sections.user.isEmpty {
+                                QueueHeading(title: L10n.nextInQueue) {
+                                    ClearQueueButton(locked: locked, font: .subheadline.weight(.semibold)) { clear() }
+                                }
                                 .padding(.top, 16)
                                 .padding(.bottom, 6)
                                 .queueHeadingRow()
-                            rows(sections.context, section: .context, locked: locked)
+                            }
+                            joinedRows(user: sections.user, context: sections.context,
+                                       contextTitle: sections.contextTitle.map(L10n.nextFrom) ?? L10n.queue,
+                                       locked: locked)
                         }
                     }
                     if sections.showsAutoplaySection(autoplayEnabled: player.isAutoplayEnabled) {
@@ -136,6 +134,41 @@ struct QueuePanel: View {
         }
     }
 
+    /// BitChord+ fork: the user queue, the context heading, then the context, as one reorderable list.
+    @ViewBuilder
+    private func joinedRows(user: [QueueRow], context: [QueueRow], contextTitle: String, locked: Bool) -> some View {
+        let items = JoinedQueueItem.items(user: user, context: context)
+        ForEach(items) { item in
+            switch item {
+            case .contextHeading:
+                QueueHeading(title: contextTitle)
+                    .padding(.top, 16)
+                    .padding(.bottom, 6)
+                    .queueHeadingRow()
+            case .row(let row, _):
+                QueueRowView(row: row, isCurrent: false, locked: locked, onJump: { jump(row) }, onRemove: { remove(row) })
+                    .moveDisabled(locked)
+            }
+        }
+        .onMove { offsets, destination in
+            moveAcross(user: user, context: context, offsets: offsets, destination: destination)
+        }
+    }
+
+    private func moveAcross(user: [QueueRow], context: [QueueRow], offsets: IndexSet, destination: Int) {
+        guard let plan = JoinedQueueItem.plan(user: user.map(\.timelineIndex), context: context.map(\.timelineIndex),
+                                              offsets: offsets, destination: destination) else { return }
+        Haptics.shared.play(.select)
+        switch plan {
+        case .within(let from, let to):
+            player.move(from: from, to: to)
+        case .userToContext(let from, let insertBefore):
+            withAnimation(.easeOut(duration: 0.2)) {
+                _ = player.moveUserEntryToContext(from: from, insertBefore: insertBefore)
+            }
+        }
+    }
+
     // MARK: Actions
 
     private func jump(_ row: QueueRow) {
@@ -157,6 +190,49 @@ struct QueuePanel: View {
         guard let (from, to) = QueuePanelMove.timelineMove(rows: rows.map(\.timelineIndex), offsets: offsets, destination: destination) else { return }
         Haptics.shared.play(.select)
         player.move(from: from, to: to)
+    }
+}
+
+/// BitChord+ fork: one item of the joined "Next in queue" + "Next from …" list.
+enum JoinedQueueItem: Identifiable {
+    case row(QueueRow, QueueSection)
+    case contextHeading
+
+    var id: String {
+        switch self {
+        case .row(let row, _): return row.id
+        case .contextHeading: return "joined.contextHeading"
+        }
+    }
+
+    static func items(user: [QueueRow], context: [QueueRow]) -> [JoinedQueueItem] {
+        user.map { .row($0, .user) } + (context.isEmpty ? [] : [.contextHeading] + context.map { .row($0, .context) })
+    }
+
+    enum Plan: Equatable {
+        case within(from: Int, to: Int)
+        case userToContext(from: Int, insertBefore: Int)
+    }
+
+    /// What a drag in the joined list means. `user` and `context` are the sections' timeline
+    /// indices; `offsets`/`destination` are `onMove`'s, over ``items(user:context:)``. A context row
+    /// dropped above the heading is refused (swipe it into the queue instead).
+    static func plan(user: [Int], context: [Int], offsets: IndexSet, destination: Int) -> Plan? {
+        guard offsets.count == 1, let source = offsets.first else { return nil }
+        let heading: Int? = context.isEmpty ? nil : user.count
+        if source < user.count {
+            if let heading, destination > heading {
+                let position = destination - heading - 1
+                let insertBefore = position < context.count ? context[position] : context[context.count - 1] + 1
+                return .userToContext(from: user[source], insertBefore: insertBefore)
+            }
+            guard let (from, to) = QueuePanelMove.timelineMove(rows: user, offsets: [source], destination: min(destination, user.count)) else { return nil }
+            return .within(from: from, to: to)
+        }
+        guard let heading, source > heading, destination > heading else { return nil }
+        guard let (from, to) = QueuePanelMove.timelineMove(rows: context, offsets: [source - heading - 1],
+                                                            destination: destination - heading - 1) else { return nil }
+        return .within(from: from, to: to)
     }
 }
 
