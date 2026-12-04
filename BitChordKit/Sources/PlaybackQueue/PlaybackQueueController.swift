@@ -870,11 +870,11 @@ public final class PlaybackQueueController {
             }
             next.currentIndex -= expired
         }
-        // Once playback is in the album, the user-queue entries played on the way are gone, so
-        // repeat-all only ever loops the album.
+        // BitChord+ fork (YouTube Music behaviour, Android `keepPlayedUserQueueAsHistory`): once
+        // playback is back in the album, the "Play next" songs played on the way stay behind it as
+        // ordinary history, re-tagged context, instead of being deleted, so they can be tapped again.
         let played = QueueCoordinator.playedUserQueueIndices(timeline: next.songs, currentIndex: next.currentIndex)
-        for index in played.reversed() { next.songs.remove(at: index) }
-        next.currentIndex -= played.count
+        for index in played { next.songs[index].queueTier = .context }
     }
 
     /// Every timeline change: the restart snapshot, and AutoPlay's empty-tail check.

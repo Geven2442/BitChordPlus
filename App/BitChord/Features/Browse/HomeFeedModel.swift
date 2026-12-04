@@ -71,6 +71,11 @@ final class HomeFeedModel {
                     guard self.generation == mine else { return }
                     self.continuation = feed.continuation
                     self.publish(feed.shelves)
+                    // BitChord+ fork: mixed on every open, not only on a pull; the plain feed is up
+                    // first so nothing waits on the radios.
+                    let mixed = await HomeRefreshMix.refresh(feed.shelves, catalog: catalog)
+                    guard self.generation == mine else { return }
+                    self.replaceInPlace(mixed)
                 } catch {
                     guard self.generation == mine, self.state.value == nil else { return }
                     if error is CancellationError { return }
@@ -122,7 +127,9 @@ final class HomeFeedModel {
             continuation = feed.continuation
             seenTitles.removeAll()
             let shelves = feed.shelves.filter { seenTitles.insert($0.title.lowercased()).inserted }
-            if !shelves.isEmpty { state = .success(shelves) }
+            // BitChord+ fork: a pull brings new Quick picks and a new shelf order.
+            let mixed = await HomeRefreshMix.refresh(shelves, catalog: catalog)
+            if !mixed.isEmpty, generation == mine { state = .success(mixed) }
         }
         if let recentAnswer = await recentFetch, let recent = recentAnswer, generation == mine, loadedFor == .some(listener) {
             publish([recent], prepend: true)
@@ -142,6 +149,15 @@ final class HomeFeedModel {
         // with a token still attached: treat it as exhausted so scrolling can't spin here.
         continuation = added.isEmpty ? nil : feed.continuation
         if !added.isEmpty { state = .success((state.value ?? []) + added) }
+    }
+
+    /// BitChord+ fork: puts mixed copies over the shelves of the same title already on the page.
+    private func replaceInPlace(_ shelves: [HomeShelf]) {
+        guard var page = state.value else { return }
+        for shelf in shelves {
+            if let index = page.firstIndex(where: { $0.feedKey == shelf.feedKey }) { page[index] = shelf }
+        }
+        state = .success(page)
     }
 
     private func shelfRequestSettled(_ mine: Int) {

@@ -24,6 +24,15 @@ protocol BrowseCatalog: Sendable {
     func searchContinuation(token: String, filter: SearchFilter) async throws -> InnerTubeParser.SearchPage
     func searchSuggestions(input: String) async throws -> [String]
     func searchTypeahead(input: String) async throws -> InnerTubeParser.SearchPage
+    /// BitChord+ fork, for ``HomeRefreshMix``: recent listening and a song's radio.
+    func history() async throws -> [Song]
+    func radio(videoId: String) async throws -> [Song]
+}
+
+/// BitChord+ fork: catalogs without history or radio (test stubs) mix from YouTube's feed alone.
+extension BrowseCatalog {
+    func history() async throws -> [Song] { [] }
+    func radio(videoId: String) async throws -> [Song] { [] }
 }
 
 extension YTMusicRepository: BrowseCatalog {}

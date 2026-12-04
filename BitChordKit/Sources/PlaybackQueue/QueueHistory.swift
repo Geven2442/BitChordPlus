@@ -9,7 +9,8 @@ public enum QueueHistory {
     /// A real, bounded history in the queue rather than old rows merely hidden in the UI: the queue
     /// is persisted, mirrored to the lock screen and CarPlay, and walked on every edit, so letting
     /// completed entries accumulate made every one of those paths progressively more expensive.
-    public static let maxEntries = 25
+    /// BitChord+ fork: 200, as on Android, so the played list reaches back further.
+    public static let maxEntries = 200
 
     /// How many entries at the head of the live queue are older than its history window.
     public static func trimCount(currentIndex: Int) -> Int {
