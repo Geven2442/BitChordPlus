@@ -1,0 +1,29 @@
+name: publish-release
+on:
+  push:
+    branches: [release-upload]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish release from uploaded APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(cat releases/TAG)
+          # APKs over 100 MB can't be pushed to git, so they arrive as releases/split/<name>/part-*; join them.
+          for dir in releases/split/*/; do
+            [ -d "$dir" ] || continue
+            name=$(basename "$dir")
+            cat "$dir"part-* > "releases/$name"
+          done
+          rm -rf releases/split
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" releases/*.apk --clobber
+            gh release edit "$tag" --notes-file releases/NOTES.md
+          else
+            gh release create "$tag" releases/*.apk --target main --title "BitChord+ ${tag#v}" --notes-file releases/NOTES.md
+          fi
