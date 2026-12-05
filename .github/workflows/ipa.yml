@@ -72,6 +72,22 @@ jobs:
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "BitChord+ iOS build $(head -1 VERSION.txt)"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ios-builds
 
+      # One rolling pre-release holds the newest IPA on the Releases page. A pre-release is never
+      # "latest", so it can't be mistaken for the Android app's update (which reads /releases/latest).
+      - name: Update the iOS release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IPA=$(ls build/*.ipa | head -1)
+          NAME=$(basename "$IPA")
+          gh release delete ios-latest --cleanup-tag --yes -R "${{ github.repository }}" || true
+          gh release create ios-latest "$IPA#BitChordPlus-iOS.ipa" -R "${{ github.repository }}" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "BitChord+ for iOS / iPadOS (newest build)" \
+            --notes "Build $NAME from commit ${GITHUB_SHA::7}.
+
+          Install with Sideloadly (Windows/Mac) or SideStore; a free Apple ID needs a re-sign every 7 days. Android users: this is not the Android app, get the APK from the latest regular release."
+
       - uses: actions/upload-artifact@v4
         with:
           name: ipa
