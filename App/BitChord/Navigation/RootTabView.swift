@@ -50,6 +50,22 @@ struct RootTabView: View {
             guard model.accounts.isSignedIn, model.accounts.account == nil else { return }
             await model.accounts.refreshAccount()
         }
+        // BitChord+: the iOS build's own update check (the IPA can't replace itself).
+        .task {
+            guard !model.launch.isUITest else { return }
+            try? await Task.sleep(for: .seconds(3))
+            await IOSUpdateChecker.shared.check()
+        }
+        .alert(L10n.updateTitle, isPresented: Binding(
+            get: { IOSUpdateChecker.shared.offer != nil },
+            set: { if !$0 { IOSUpdateChecker.shared.offer = nil } }
+        ), presenting: IOSUpdateChecker.shared.offer) { _ in
+            Button(L10n.updateNow) { IOSUpdateChecker.shared.update() }
+            Button(L10n.updateDownload) { IOSUpdateChecker.shared.download() }
+            Button(L10n.updateLater, role: .cancel) { IOSUpdateChecker.shared.later() }
+        } message: { offer in
+            Text(L10n.updateMessage(offer.version))
+        }
         .task {
             // AppModel opens the download manager a moment after launch, off the first frame; the
             // top bar's batch indicator reads it only after that.

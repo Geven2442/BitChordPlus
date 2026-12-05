@@ -11,7 +11,8 @@ cd "$(dirname "$0")/.."
 DERIVED=.derived-release
 xcodebuild build -workspace BitChord.xcworkspace -scheme BitChord -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath "$DERIVED" -jobs "${JOBS:-3}" -quiet \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+  ${BUILD_NUMBER:+CURRENT_PROJECT_VERSION=$BUILD_NUMBER} ${MARKETING:+MARKETING_VERSION=$MARKETING}
 
 APP="$DERIVED/Build/Products/Release-iphoneos/BitChord.app"
 [ -d "$APP" ] || { echo "no app at $APP" >&2; exit 1; }

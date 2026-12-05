@@ -46,6 +46,9 @@ jobs:
       - name: Build IPA
         run: |
           set -o pipefail
+          # Every build gets a larger build number, which is what the app's update check compares.
+          export BUILD_NUMBER=$((100 + ${{ github.run_number }}))
+          export MARKETING="1.0.$BUILD_NUMBER"
           JOBS=$(sysctl -n hw.ncpu) zsh scripts/make-ipa.sh 2>&1 | tee build.log | grep -E "error:|warning: unable|BUILD|ipa" | head -300
           test -n "$(ls build/*.ipa 2>/dev/null)"
 
@@ -66,6 +69,37 @@ jobs:
           cp build/*.ipa pub/BitChordPlus-iOS.ipa
           ls build/*.ipa | xargs -n1 basename > pub/VERSION.txt
           git -C "$GITHUB_WORKSPACE" rev-parse HEAD >> pub/VERSION.txt
+          # SideStore / AltStore source, also read by the app's own update check.
+          BUILD=$((100 + ${{ github.run_number }}))
+          SIZE=$(stat -f%z pub/BitChordPlus-iOS.ipa)
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          cat > pub/apps.json <<JSON
+          {
+            "name": "BitChord+",
+            "identifier": "com.geven.bitchordplus.source",
+            "subtitle": "BitChord+ for iPhone and iPad",
+            "website": "https://github.com/${{ github.repository }}",
+            "apps": [{
+              "name": "BitChord+",
+              "bundleIdentifier": "com.geven.bitchordplus",
+              "developerName": "Geven2442",
+              "subtitle": "YouTube Music player",
+              "localizedDescription": "BitChord+ for iOS and iPadOS.",
+              "iconURL": "https://raw.githubusercontent.com/${{ github.repository }}/main/Logo.png",
+              "tintColor": "FA2D48",
+              "versions": [{
+                "version": "1.0.$BUILD",
+                "buildVersion": "$BUILD",
+                "date": "$DATE",
+                "size": $SIZE,
+                "minOSVersion": "17.0",
+                "localizedDescription": "Build $BUILD (${GITHUB_SHA::7})",
+                "downloadURL": "https://github.com/${{ github.repository }}/raw/ios-builds/BitChordPlus-iOS.ipa"
+              }]
+            }]
+          }
+          JSON
+          python3 -c "import json;json.load(open('pub/apps.json'))"
           cd pub
           git init -q -b ios-builds
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A

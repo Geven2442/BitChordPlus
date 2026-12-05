@@ -28,3 +28,15 @@ extension L10n {
     static var showTotalDuration: String { tr("show_total_duration") }
     static var showTotalDurationSubtitle: String { tr("show_total_duration_subtitle") }
 }
+
+extension L10n {
+    static var updateTitle: String { tr("update_title") }
+    static func updateMessage(_ version: String) -> String { String(format: tr("update_message"), locale: LanguageBundle.locale, version) }
+    static var updateNow: String { tr("update_now") }
+    static var updateDownload: String { tr("update_download") }
+    static var updateLater: String { tr("update_later") }
+    static var checkUpdates: String { tr("check_updates") }
+    static var updateCheckFailed: String { tr("update_check_failed") }
+    static func updateAvailable(_ version: String) -> String { String(format: tr("update_available"), locale: LanguageBundle.locale, version) }
+    static var updateUpToDate: String { tr("update_up_to_date") }
+}

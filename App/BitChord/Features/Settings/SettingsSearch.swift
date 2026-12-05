@@ -57,7 +57,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Online AI model (BitChord+)
     case llmProvider, llmApiKey, llmModel, llmBaseUrl
     // BitChord+: Android settings brought over
-    case showTotalDuration, hideRecents
+    case showTotalDuration, hideRecents, checkUpdates
     // Storage
     case songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -217,6 +217,7 @@ enum SettingsCatalog {
                 row(.appLanguage, L10n.appLanguage, "locale", "translate"),
             ]),
             SettingsGroupSpec(id: "advanced", header: L10n.advancedOptions, rows: [
+                row(.checkUpdates, L10n.checkUpdates, "update", "version", "ota", "sidestore"),
                 row(.smartVersionAlignment, L10n.smartVersionAlignment, "alignment", "sync", "waveform", "video", "audio", "skit", "intro"),
                 row(.showNerdStats, L10n.showNerdStats, "debug", "bitrate", "codec"),
                 row(.keepDiagnosticLog, L10n.keepDiagnosticLog, "debug", "logs", "bug report", "support"),

@@ -359,6 +359,13 @@ struct SettingsScreen: View {
                         subtitle: names.isEmpty ? L10n.noLyricsSourcesEnabled : names.joined(separator: ", ")) {
                 router.present(.lyricsSources)
             }
+        case .checkUpdates:
+            let checker = IOSUpdateChecker.shared
+            SettingsRow(symbol: "arrow.down.circle", title: L10n.checkUpdates,
+                        subtitle: checker.lastResult ?? IOSUpdateChecker.currentVersion,
+                        enabled: !checker.checking) {
+                Task { await checker.check(force: true) }
+            }
         case .showTotalDuration:
             SettingsToggleRow(symbol: "clock", title: L10n.showTotalDuration,
                               subtitle: L10n.showTotalDurationSubtitle, isOn: $settings.showTotalDuration)
