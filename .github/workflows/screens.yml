@@ -1,0 +1,95 @@
+# BitChord+ iOS: run the app on simulators and screenshot its main screens (ScreenTourUITests),
+# so the look can be checked without a device. The shots go to the `ios-screens` branch (one
+# commit, force-pushed): https://github.com/<owner>/<repo>/tree/ios-screens
+name: Screens
+
+on:
+  push:
+    branches: [ios]
+    paths: ['App/**', 'BitChordKit/**', 'scripts/screen-tour.sh', '.github/workflows/screens.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    runs-on: macos-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Pick the newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_2[7-9]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XC" ] || XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XC"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+
+      - name: Show tools
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: spm-sim-${{ hashFiles('BitChordKit/Package.resolved', 'BitChord.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Build and screenshot
+        run: |
+          set -o pipefail
+          JOBS=$(sysctl -n hw.ncpu) zsh scripts/screen-tour.sh 2>&1 | tee tour.log | grep -vE "^\s*$" | tail -200
+          test -n "$(find build/screens -name '*.png' | head -1)"
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tour-log
+          path: |
+            tour.log
+            build/screens/*.xcresult
+          retention-days: 7
+
+      - name: Publish to the ios-screens branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir pub
+          cd build/screens
+          for d in */; do
+            case "$d" in *.xcresult/) continue ;; esac
+            mkdir -p "../../pub/$d"
+            cp "$d"*.png "../../pub/$d" 2>/dev/null || true
+          done
+          cd ../..
+          if [ -f build/screens/tour.mp4 ] && [ "$(stat -f%z build/screens/tour.mp4)" -lt 45000000 ]; then
+            cp build/screens/tour.mp4 pub/
+          fi
+          cd pub
+          {
+            echo "# BitChord+ iOS screenshots"
+            echo
+            echo "Commit $GITHUB_SHA, $(date -u '+%Y-%m-%d %H:%M UTC')"
+            [ -f tour.mp4 ] && echo && echo "[Video of the iPhone tour](tour.mp4)"
+            for d in */; do
+              echo
+              echo "## ${d%/}"
+              echo
+              for f in "$d"*.png; do
+                [ -f "$f" ] && echo "<img src=\"$f\" width=\"260\" title=\"$(basename "$f" .png)\">"
+              done
+            done
+          } > README.md
+          git init -q -b ios-screens
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screens for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ios-screens
