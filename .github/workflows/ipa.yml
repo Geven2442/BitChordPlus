@@ -65,12 +65,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          BUILD=$((100 + ${{ github.run_number }}))
           mkdir pub
+          # Keep the two previous numbered IPAs: SideStore may still hold a cached apps.json that
+          # names one of them, and its build number must match the file it downloads.
+          git clone -q --depth 1 -b ios-builds "https://github.com/${{ github.repository }}.git" old || true
+          ls old/BitChordPlus-iOS-*.ipa 2>/dev/null | sort -V | tail -2 | xargs -I{} cp {} pub/ || true
           cp build/*.ipa pub/BitChordPlus-iOS.ipa
+          cp build/*.ipa "pub/BitChordPlus-iOS-$BUILD.ipa"
           ls build/*.ipa | xargs -n1 basename > pub/VERSION.txt
           git -C "$GITHUB_WORKSPACE" rev-parse HEAD >> pub/VERSION.txt
           # SideStore / AltStore source, also read by the app's own update check.
-          BUILD=$((100 + ${{ github.run_number }}))
           SIZE=$(stat -f%z pub/BitChordPlus-iOS.ipa)
           DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           cat > pub/apps.json <<JSON
@@ -94,7 +99,7 @@ jobs:
                 "size": $SIZE,
                 "minOSVersion": "17.0",
                 "localizedDescription": "Build $BUILD (${GITHUB_SHA::7})",
-                "downloadURL": "https://github.com/${{ github.repository }}/raw/ios-builds/BitChordPlus-iOS.ipa"
+                "downloadURL": "https://github.com/${{ github.repository }}/raw/ios-builds/BitChordPlus-iOS-$BUILD.ipa"
               }]
             }]
           }
