@@ -68,6 +68,8 @@ final class ScreenTourUITests: XCTestCase {
             || app.buttons["nowPlaying.playPause"].waitForExistence(timeout: 5) else { return }
         settle(6)
         shot("now-playing")
+        settle(12)
+        shot("now-playing-later")
 
         if tapIfPresent("nowPlaying.lyrics") {
             settle(6)
@@ -108,11 +110,14 @@ final class ScreenTourUITests: XCTestCase {
             bar.element(boundBy: index).tap()
             return true
         }
-        let byLabel = app.buttons[label]
-        if byLabel.waitForExistence(timeout: 5) {
-            byLabel.tap()
-            return true
+        for query in [app.buttons, app.staticTexts, app.otherElements] {
+            let byLabel = query[label]
+            if byLabel.waitForExistence(timeout: 3), byLabel.isHittable {
+                byLabel.tap()
+                return true
+            }
         }
+        shot("missing-tab-\(index)")
         return false
     }
 

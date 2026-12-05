@@ -5,7 +5,14 @@
       "localizations" : {}
     },
     "Explicit" : {
-      "localizations" : {}
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兒少不宜"
+          }
+        }
+      }
     },
     "about_album" : {
       "extractionState" : "manual",
@@ -2060,6 +2067,18 @@
               }
             }
           }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "加入 %1$lld 個播放清單"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -2186,6 +2205,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Added to %1$lld playlists"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "已加入 %1$lld 個播放清單"
                 }
               }
             }
@@ -4707,6 +4738,12 @@
             "state" : "translated",
             "value" : "Liquid Glass Clear"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "液態玻璃（透明）"
+          }
         }
       }
     },
@@ -4717,6 +4754,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Liquid Glass Clear Dark"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "液態玻璃（深色透明）"
           }
         }
       }
@@ -4729,6 +4772,12 @@
             "state" : "translated",
             "value" : "Liquid Glass Dark"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "液態玻璃（深色）"
+          }
         }
       }
     },
@@ -4739,6 +4788,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Monochrome"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "單色"
           }
         }
       }
@@ -5059,7 +5114,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BitChord"
+            "value" : "BitChord+"
           }
         }
       }
@@ -5881,7 +5936,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Audio output"
+            "value" : "音訊輸出"
           }
         }
       }
@@ -5988,7 +6043,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Playing here"
+            "value" : "正在這裡播放"
           }
         }
       }
@@ -6095,7 +6150,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Audio Pipeline"
+            "value" : "音訊管線"
           }
         }
       }
@@ -6523,7 +6578,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap the heart on a song to save it here"
+            "value" : "點歌曲上的愛心，就會存到這裡"
           }
         }
       }
@@ -6630,7 +6685,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No liked songs"
+            "value" : "沒有喜歡的歌曲"
           }
         }
       }
@@ -6737,7 +6792,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Download songs on your phone to listen here"
+            "value" : "在手機上下載歌曲，就能在這裡聽"
           }
         }
       }
@@ -6844,7 +6899,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No offline songs"
+            "value" : "沒有離線歌曲"
           }
         }
       }
@@ -6951,7 +7006,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check your connection and try again"
+            "value" : "請檢查網路連線後再試一次"
           }
         }
       }
@@ -7058,7 +7113,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No playlists available"
+            "value" : "沒有可用的播放清單"
           }
         }
       }
@@ -7165,7 +7220,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check your connection and try again"
+            "value" : "請檢查網路連線後再試一次"
           }
         }
       }
@@ -7272,7 +7327,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No suggestions"
+            "value" : "沒有推薦"
           }
         }
       }
@@ -7379,7 +7434,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Songs you play will appear here"
+            "value" : "播放過的歌曲會顯示在這裡"
           }
         }
       }
@@ -7486,7 +7541,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No recent songs"
+            "value" : "沒有最近播放"
           }
         }
       }
@@ -7593,7 +7648,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Liked songs"
+            "value" : "喜歡的歌曲"
           }
         }
       }
@@ -7700,7 +7755,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open BitChord on your phone to sign in"
+            "value" : "在手機上開啟 BitChord+ 登入"
           }
         }
       }
@@ -7807,7 +7862,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to YouTube on your phone"
+            "value" : "請在手機上登入 YouTube"
           }
         }
       }
@@ -7914,7 +7969,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quick picks"
+            "value" : "快速精選"
           }
         }
       }
@@ -8021,7 +8076,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recent"
+            "value" : "最近播放"
           }
         }
       }
@@ -8128,7 +8183,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reopen the folder and try again"
+            "value" : "重新開啟資料夾再試一次"
           }
         }
       }
@@ -8235,7 +8290,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Content unavailable"
+            "value" : "內容無法使用"
           }
         }
       }
@@ -9947,7 +10002,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AutoPlay"
+            "value" : "自動播放"
           }
         }
       }
@@ -16604,7 +16659,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Data-Saver"
+            "value" : "節省數據"
           }
         }
       }
@@ -16711,7 +16766,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Decrease lyrics offset"
+            "value" : "減少歌詞偏移"
           }
         }
       }
@@ -17580,6 +17635,12 @@
             "state" : "translated",
             "value" : "Direct source stream"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接從來源串流"
+          }
         }
       }
     },
@@ -17590,6 +17651,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Always"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一律"
           }
         }
       }
@@ -17602,6 +17669,12 @@
             "state" : "translated",
             "value" : "Every track waits up to 12 seconds for a higher priority source; YouTube remains the fallback."
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每首歌最多等 12 秒找優先度更高的來源；找不到就改用 YouTube。"
+          }
         }
       }
     },
@@ -17612,6 +17685,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every track starts on YouTube at once; a higher priority source takes over while it plays."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每首歌都先用 YouTube 立即播放；播放中找到優先度更高的來源再切換。"
           }
         }
       }
@@ -17624,6 +17703,12 @@
             "state" : "translated",
             "value" : "Queue only"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只限佇列"
+          }
         }
       }
     },
@@ -17635,6 +17720,12 @@
             "state" : "translated",
             "value" : "Tracks coming up in the queue start on a higher priority source found ahead of time; anything else starts on YouTube at once."
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "佇列裡即將播放的歌，會先用預先找到的高優先度來源；其他歌立即用 YouTube 播放。"
+          }
         }
       }
     },
@@ -17645,6 +17736,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start on a higher priority source; YouTube remains the fallback."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先用優先度較高的來源播放；YouTube 作為備援。"
           }
         }
       }
@@ -24988,7 +25085,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Acoustic"
+            "value" : "原聲"
           }
         }
       }
@@ -25095,7 +25192,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bass boost"
+            "value" : "低音增強"
           }
         }
       }
@@ -25202,7 +25299,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bass cut"
+            "value" : "低音減弱"
           }
         }
       }
@@ -25309,7 +25406,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Classical"
+            "value" : "古典"
           }
         }
       }
@@ -25416,7 +25513,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Custom"
+            "value" : "自訂"
           }
         }
       }
@@ -25523,7 +25620,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Electronic"
+            "value" : "電子"
           }
         }
       }
@@ -25630,7 +25727,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flat"
+            "value" : "平坦"
           }
         }
       }
@@ -25737,7 +25834,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hip-hop"
+            "value" : "嘻哈"
           }
         }
       }
@@ -25844,7 +25941,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jazz"
+            "value" : "爵士"
           }
         }
       }
@@ -25951,7 +26048,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Late night"
+            "value" : "深夜"
           }
         }
       }
@@ -26058,7 +26155,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loudness"
+            "value" : "響度"
           }
         }
       }
@@ -26165,7 +26262,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rock"
+            "value" : "搖滾"
           }
         }
       }
@@ -26272,7 +26369,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Small speakers"
+            "value" : "小型喇叭"
           }
         }
       }
@@ -26379,7 +26476,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spoken word"
+            "value" : "人聲語音"
           }
         }
       }
@@ -26486,7 +26583,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Treble boost"
+            "value" : "高音增強"
           }
         }
       }
@@ -26593,7 +26690,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Treble cut"
+            "value" : "高音減弱"
           }
         }
       }
@@ -26700,7 +26797,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vocal"
+            "value" : "人聲"
           }
         }
       }
@@ -26914,7 +27011,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balance"
+            "value" : "左右平衡"
           }
         }
       }
@@ -27021,7 +27118,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shifts the sound towards one ear by quietening the other."
+            "value" : "降低其中一耳的音量，讓聲音偏向另一邊。"
           }
         }
       }
@@ -27342,7 +27439,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bands"
+            "value" : "頻段"
           }
         }
       }
@@ -27449,7 +27546,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moving a band leaves the preset behind and the curve becomes your own."
+            "value" : "調整任一頻段就會離開預設，變成你自己的曲線。"
           }
         }
       }
@@ -27877,7 +27974,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Broad"
+            "value" : "寬"
           }
         }
       }
@@ -28091,7 +28188,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contour"
+            "value" : "輪廓"
           }
         }
       }
@@ -28198,7 +28295,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dynamic"
+            "value" : "動態"
           }
         }
       }
@@ -28305,7 +28402,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Focused"
+            "value" : "集中"
           }
         }
       }
@@ -28626,7 +28723,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manual"
+            "value" : "手動"
           }
         }
       }
@@ -28733,7 +28830,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preset"
+            "value" : "預設"
           }
         }
       }
@@ -28840,7 +28937,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reset all bands"
+            "value" : "重設所有頻段"
           }
         }
       }
@@ -29054,7 +29151,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tilt"
+            "value" : "傾斜"
           }
         }
       }
@@ -29161,7 +29258,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tone"
+            "value" : "音色"
           }
         }
       }
@@ -34697,7 +34794,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Increase lyrics offset"
+            "value" : "增加歌詞偏移"
           }
         }
       }
@@ -35459,6 +35556,12 @@
             "state" : "translated",
             "value" : "Keep a diagnostic log"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留診斷紀錄"
+          }
         }
       }
     },
@@ -35469,6 +35572,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Writes what BitChord does to a file on this device, to help find bugs. Turning it off deletes the file."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把 BitChord+ 的運作過程寫進這台裝置上的檔案，方便找 bug。關閉後會刪除檔案。"
           }
         }
       }
@@ -52532,7 +52641,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lyrics offset"
+            "value" : "歌詞偏移"
           }
         }
       }
@@ -52639,7 +52748,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Positive values show lyrics later"
+            "value" : "正值會讓歌詞晚一點出現"
           }
         }
       }
@@ -52746,7 +52855,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reset"
+            "value" : "重設"
           }
         }
       }
@@ -53615,6 +53724,12 @@
             "state" : "translated",
             "value" : "The lines you picked, laid out on a card with the cover."
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把你選的歌詞，和封面一起排成一張卡片。"
+          }
         }
       }
     },
@@ -53625,6 +53740,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Card is full"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片已滿"
           }
         }
       }
@@ -53637,6 +53758,12 @@
             "state" : "translated",
             "value" : "Make it a story"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "限時動態"
+          }
         }
       }
     },
@@ -53648,6 +53775,12 @@
             "state" : "translated",
             "value" : "Back to the card"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到卡片"
+          }
         }
       }
     },
@@ -53658,6 +53791,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share lyrics"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享歌詞"
           }
         }
       }
@@ -54666,7 +54805,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Medium Quality"
+            "value" : "中等音質"
           }
         }
       }
@@ -57634,7 +57773,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No languages match"
+            "value" : "沒有符合的語言"
           }
         }
       }
@@ -61914,7 +62053,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PaxSenix API key"
+            "value" : "PaxSenix API 金鑰"
           }
         }
       }
@@ -62021,7 +62160,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PaxSenix API key — configured"
+            "value" : "PaxSenix API 金鑰 — 已設定"
           }
         }
       }
@@ -62128,7 +62267,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PaxSenix API key — optional, not configured"
+            "value" : "PaxSenix API 金鑰 — 選填，尚未設定"
           }
         }
       }
@@ -62449,7 +62588,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@’s Phone"
+            "value" : "%1$@ 的手機"
           }
         }
       }
@@ -62984,7 +63123,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bit Depth"
+            "value" : "位元深度"
           }
         }
       }
@@ -63198,7 +63337,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bitrate"
+            "value" : "位元率"
           }
         }
       }
@@ -63305,7 +63444,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buffers"
+            "value" : "緩衝區"
           }
         }
       }
@@ -63412,7 +63551,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Channels"
+            "value" : "聲道"
           }
         }
       }
@@ -63519,7 +63658,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cutoff"
+            "value" : "截止頻率"
           }
         }
       }
@@ -63626,7 +63765,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Decoder"
+            "value" : "解碼器"
           }
         }
       }
@@ -63733,7 +63872,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Decoder Name"
+            "value" : "解碼器名稱"
           }
         }
       }
@@ -63840,7 +63979,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Device Name"
+            "value" : "裝置名稱"
           }
         }
       }
@@ -64054,7 +64193,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EQ Preset"
+            "value" : "EQ 預設"
           }
         }
       }
@@ -64161,7 +64300,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Format"
+            "value" : "格式"
           }
         }
       }
@@ -64268,7 +64407,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I/O Rate"
+            "value" : "I/O 取樣率"
           }
         }
       }
@@ -64375,7 +64514,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loudness"
+            "value" : "響度"
           }
         }
       }
@@ -64696,7 +64835,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Output API"
+            "value" : "輸出 API"
           }
         }
       }
@@ -64803,7 +64942,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Output Device"
+            "value" : "輸出裝置"
           }
         }
       }
@@ -64910,7 +65049,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PCM Format"
+            "value" : "PCM 格式"
           }
         }
       }
@@ -65017,7 +65156,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quality"
+            "value" : "音質"
           }
         }
       }
@@ -65124,7 +65263,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resampler"
+            "value" : "重新取樣器"
           }
         }
       }
@@ -65231,7 +65370,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sample Rate"
+            "value" : "取樣率"
           }
         }
       }
@@ -65338,7 +65477,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Source"
+            "value" : "來源"
           }
         }
       }
@@ -65445,7 +65584,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stereo Expand"
+            "value" : "立體聲擴展"
           }
         }
       }
@@ -65552,7 +65691,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Track Info"
+            "value" : "曲目資訊"
           }
         }
       }
@@ -65659,7 +65798,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Type"
+            "value" : "類型"
           }
         }
       }
@@ -66515,7 +66654,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Played by %1$@"
+            "value" : "%1$@ 播放中"
           }
         }
       }
@@ -66622,7 +66761,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Playing from %1$@"
+            "value" : "播放來源：%1$@"
           }
         }
       }
@@ -67692,7 +67831,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For music videos, show the video details while finding and loading the catalogue audio version"
+            "value" : "遇到音樂影片時，先顯示影片資訊，同時尋找並載入純音訊版本"
           }
         }
       }
@@ -68025,6 +68164,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Previously played"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先前播放"
           }
         }
       }
@@ -71448,7 +71593,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Replay"
+            "value" : "年度回顧"
           }
         }
       }
@@ -77629,6 +77774,12 @@
             "state" : "translated",
             "value" : "Saved!"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已儲存！"
+          }
         }
       }
     },
@@ -78911,7 +79062,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrobbling"
+            "value" : "Scrobble 紀錄"
           }
         }
       }
@@ -79553,7 +79704,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search languages"
+            "value" : "搜尋語言"
           }
         }
       }
@@ -80516,7 +80667,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No settings match “%1$@”"
+            "value" : "沒有符合「%1$@」的設定"
           }
         }
       }
@@ -80623,7 +80774,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search settings"
+            "value" : "搜尋設定"
           }
         }
       }
@@ -80743,6 +80894,12 @@
             "state" : "translated",
             "value" : "Share diagnostic log"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享診斷紀錄"
+          }
         }
       }
     },
@@ -80753,6 +80910,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Send the log file when no Mac is around"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把紀錄檔傳出去，不需要 Mac"
           }
         }
       }
@@ -80871,6 +81034,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Send your lyrics card"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享你的歌詞"
           }
         }
       }
@@ -81084,7 +81253,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shared link"
+            "value" : "分享的連結"
           }
         }
       }
@@ -83652,7 +83821,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quick picks"
+            "value" : "快速精選"
           }
         }
       }
@@ -85805,6 +85974,12 @@
             "state" : "translated",
             "value" : "Show queue history"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示佇列歷史"
+          }
         }
       }
     },
@@ -85815,6 +85990,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show up to 25 previously played songs above Now playing in the queue"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在佇列的「正在播放」上方顯示先前播放過的歌曲"
           }
         }
       }
@@ -88382,7 +88563,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "nas.local or 192.168.1.10:4445"
+            "value" : "nas.local 或 192.168.1.10:4445"
           }
         }
       }
@@ -89131,7 +89312,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Song added to queue"
+            "value" : "已加入佇列"
           }
         }
       }
@@ -90488,7 +90669,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Song will play next"
+            "value" : "下一首播放"
           }
         }
       }
@@ -98029,7 +98210,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "System equalizer"
+            "value" : "系統等化器"
           }
         }
       }
@@ -98243,7 +98424,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your device's own panel"
+            "value" : "裝置內建的面板"
           }
         }
       }
@@ -101110,7 +101291,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Translation language"
+            "value" : "翻譯語言"
           }
         }
       }
@@ -101324,7 +101505,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The language the translate button turns lyrics into."
+            "value" : "按下翻譯按鈕時，歌詞要翻成的語言。"
           }
         }
       }
@@ -101431,7 +101612,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Follows the app language"
+            "value" : "跟隨 App 語言"
           }
         }
       }
@@ -104435,7 +104616,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "USB audio"
+            "value" : "USB 音訊"
           }
         }
       }
@@ -110213,7 +110394,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wired headphones"
+            "value" : "有線耳機"
           }
         }
       }
@@ -110653,6 +110834,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your lyrics card"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的歌詞卡"
           }
         }
       }

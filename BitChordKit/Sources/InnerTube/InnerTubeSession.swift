@@ -211,7 +211,15 @@ public enum InnerTubeLocale {
     /// Settings through `Locale.preferredLanguages`.
     public static func currentLanguage() -> String {
         let identifier = Locale.preferredLanguages.first ?? Locale.current.identifier
-        let code = Locale(identifier: identifier).language.languageCode?.identifier ?? ""
+        let language = Locale(identifier: identifier).language
+        let code = language.languageCode?.identifier ?? ""
+        if code == "zh" {
+            // A bare "zh" gets Simplified answers; Traditional readers must ask for it.
+            let script = language.script?.identifier
+            let region = language.region?.identifier
+            let traditional = script == "Hant" || ["TW", "HK", "MO"].contains(region ?? "")
+            return traditional ? "zh-TW" : "zh-CN"
+        }
         return normalize(code.isEmpty ? "en" : code)
     }
 

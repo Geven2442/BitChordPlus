@@ -9,6 +9,12 @@
             "state" : "translated",
             "value" : "Offline backup"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離線備份"
+          }
         }
       }
     },
@@ -19,6 +25,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plays without a connection"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有網路也能播放"
           }
         }
       }
@@ -31,6 +43,12 @@
             "state" : "translated",
             "value" : "Songs you play are kept here, so they still play without a connection."
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放過的歌曲會保存在這裡，沒有網路也能播放。"
+          }
         }
       }
     },
@@ -41,6 +59,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No downloaded tracks"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有已下載的歌曲"
           }
         }
       }
