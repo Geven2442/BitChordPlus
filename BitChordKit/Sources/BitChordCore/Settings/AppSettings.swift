@@ -385,6 +385,26 @@ public final class AppSettings {
         didSet { write(.showTotalDuration, showTotalDuration) }
     }
 
+    /// The player's "Best part" pill (Android BitChord+).
+    public var showBestPart: Bool = true {
+        didSet { write(.showBestPart, showBestPart) }
+    }
+
+    /// The sleep timer turns the volume down over its last 30 seconds.
+    public var sleepTimerFadeOut: Bool = true {
+        didSet { write(.sleepTimerFadeOut, sleepTimerFadeOut) }
+    }
+
+    /// Played "Play next" songs leave the queue, as the original BitChord; off keeps them as history.
+    public var originalQueueLogic: Bool = false {
+        didSet { write(.originalQueueLogic, originalQueueLogic) }
+    }
+
+    /// Unplayed "Play next" songs stay in front when another album or playlist starts.
+    public var keepQueuedOnNewPlay: Bool = true {
+        didSet { write(.keepQueuedOnNewPlay, keepQueuedOnNewPlay) }
+    }
+
     /// Home leaves out "Recently played" (Android Content preferences).
     public var hideRecents: Bool = false {
         didSet { write(.hideRecents, hideRecents) }
@@ -983,6 +1003,10 @@ public final class AppSettings {
         llmProvider = readString(.llmProvider) ?? "off"
         showTotalDuration = readBool(.showTotalDuration, default: false)
         hideRecents = readBool(.hideRecents, default: false)
+        showBestPart = readBool(.showBestPart, default: true)
+        sleepTimerFadeOut = readBool(.sleepTimerFadeOut, default: true)
+        originalQueueLogic = readBool(.originalQueueLogic, default: false)
+        keepQueuedOnNewPlay = readBool(.keepQueuedOnNewPlay, default: true)
         llmModel = readString(.llmModel) ?? ""
         llmBaseUrl = readString(.llmBaseUrl) ?? ""
         llmApiKey = readCredential(.llmApiKey)

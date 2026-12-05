@@ -58,6 +58,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case llmProvider, llmApiKey, llmModel, llmBaseUrl
     // BitChord+: Android settings brought over
     case showTotalDuration, hideRecents, checkUpdates
+    case showBestPart, sleepTimerFadeOut, originalQueueLogic, keepQueuedOnNewPlay
     // Storage
     case songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -130,6 +131,7 @@ enum SettingsCatalog {
             row(.automix, L10n.automix, "crossfade", "smart fade", "mix"),
             row(.automixPerformance, L10n.automixPerformance, "cpu", "battery"),
             row(.skipSilence, L10n.skipSilence, "silence"),
+            row(.sleepTimerFadeOut, L10n.sleepTimerFadeOut, "sleep", "timer", "fade"),
             row(.spatialAudio, L10n.spatialAudio, "surround", "3d"),
             row(.equalizer, L10n.equalizer, "eq", "bass", "treble"),
         ]
@@ -211,6 +213,9 @@ enum SettingsCatalog {
                 row(.dontRepeatSongs, L10n.dontRepeatSongs, "radio", "suggestions"),
                 row(.hideVolumeBar, L10n.hideVolumeBar, "volume", "player"),
                 row(.showQueueHistory, L10n.showQueueHistory, "player", "queue", "history", "previously played"),
+                row(.originalQueueLogic, L10n.originalQueueLogic, "queue", "play next", "history"),
+                row(.keepQueuedOnNewPlay, L10n.keepQueuedOnNewPlay, "queue", "play next"),
+                row(.showBestPart, L10n.showBestPart, "best part", "chorus", "most replayed", "player"),
                 row(.hideSongStatus, L10n.hideSongStatus, "player", "playing from", "played by"),
             ]),
             SettingsGroupSpec(id: "language", header: L10n.language, rows: [

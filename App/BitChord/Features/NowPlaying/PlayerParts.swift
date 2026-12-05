@@ -257,6 +257,13 @@ struct PlayerDeck: View {
                 }
             }
             PlayerScrubberView(scrub: model.scrub, loading: player.isSwappingVersion, badge: PlayerQuality.badge(player: player, app: app))
+                .overlay(alignment: .top) {
+                    // BitChord+: Best part, floating over the bar so the deck never changes height.
+                    if !model.panes.lyricsOpen {
+                        PlayerBestPartButton(song: song, lines: model.lyrics.lines)
+                            .offset(y: -40)
+                    }
+                }
             Spacer().frame(height: (compact ? 0 : 8) + spread / 2)
             PlayerTransport(compact: compact)
             Spacer().frame(height: (compact ? 0 : 12) + spread / 2)

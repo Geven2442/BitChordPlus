@@ -93,6 +93,9 @@ public final class AudioPlayerEngine {
     /// until the item has opened. What the audio pipeline dialog reports.
     public internal(set) var signalPath: PlaybackSignalPath?
     public internal(set) var sleepTimer: SleepTimerState?
+    /// Turn the volume down over the timer's last 30 seconds before pausing (Android BitChord+
+    /// "Fade out before pausing").
+    public var sleepTimerFadeOut = true
     /// A crossfade or Automix transition (or the sleep timer's fade-out) is in flight.
     public internal(set) var isTransitioning = false
     /// The transition in flight does something a plain crossfade couldn't (see
@@ -520,11 +523,32 @@ public final class AudioPlayerEngine {
     private func scheduleSleep(at deadline: TimeInterval) {
         let clock = self.clock
         sleepTask = Task { [weak self] in
-            let wait = deadline - clock.now
+            let fadeLength: TimeInterval = 30
+            let fades = self?.sleepTimerFadeOut ?? false
+            let wait = deadline - clock.now - (fades ? fadeLength : 0)
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled, let self, self.sleepTimer?.deadline == deadline else { return }
+            var faded = false
+            if fades {
+                let total = max(deadline - clock.now, 0)
+                while total > 0 {
+                    let left = deadline - clock.now
+                    if left <= 0 { break }
+                    // The crossfade owns both decks' volume while it runs.
+                    if !self.crossfade.isTransitioning {
+                        self.active.volume = Float(max(left / total, 0))
+                        faded = true
+                    }
+                    try? await Task.sleep(for: .milliseconds(100))
+                    guard !Task.isCancelled, self.sleepTimer?.deadline == deadline else {
+                        if faded { self.active.volume = 1 }
+                        return
+                    }
+                }
+            }
             PlaybackLog.info("sleep timer ran out; pausing", about: self.currentItem?.trackID)
             self.pause()
+            if faded { self.active.volume = 1 }
             self.cancelSleepTimer()
         }
     }

@@ -1016,6 +1016,9 @@ final class PlayerController {
         trackers.append(ChangeTracker.track({ settings.crossfadeSeconds }) { [weak self] seconds in
             self?.engine.crossfadeDuration = TimeInterval(seconds)
         })
+        trackers.append(ChangeTracker.track({ settings.sleepTimerFadeOut }) { [weak self] on in
+            self?.engine.sleepTimerFadeOut = on
+        })
         trackers.append(ChangeTracker.track({ settings.skipSilence }) { [weak self] on in
             self?.engine.skipSilence = on
         })

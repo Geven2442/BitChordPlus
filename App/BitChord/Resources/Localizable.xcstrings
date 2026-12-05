@@ -10649,6 +10649,29 @@
         }
       }
     },
+    "best_part" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Best part"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精彩片段"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精彩片段"
+          }
+        }
+      }
+    },
     "beta" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35693,6 +35716,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把 BitChord+ 的運作過程寫進這台裝置上的檔案，方便找 bug。關閉後會刪除檔案。"
+          }
+        }
+      }
+    },
+    "keep_queued_on_new_play" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep queued songs when starting new playback"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始新播放時保留待播歌曲"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始新播放时保留待播歌曲"
+          }
+        }
+      }
+    },
+    "keep_queued_on_new_play_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On: songs added with \"Play next\" that haven't played stay at the front when you start another playlist or album. Off: they are cleared"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，開始播放新的歌單或專輯時，之前用「下一首播放」加入但還沒播的歌會繼續排在前面；關閉則一併清除"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启后，开始播放新的歌单或专辑时，之前用“下一首播放”加入但还没播的歌会继续排在前面；关闭则一并清除"
           }
         }
       }
@@ -61486,6 +61555,52 @@
         }
       }
     },
+    "original_queue_logic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original BitChord queue logic"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原版播放邏輯"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原版播放逻辑"
+          }
+        }
+      }
+    },
+    "original_queue_logic_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Songs played from \"Play next\" are removed from the queue like the original BitChord; off keeps them as history (YouTube Music style)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，播過的「下一首播放」歌曲會從佇列移除，和原版 BitChord 一樣；關閉則保留成記錄（YouTube Music 風格）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启后，播过的“下一首播放”歌曲会从队列移除，和原版 BitChord 一样；关闭则保留为记录（YouTube Music 风格）"
+          }
+        }
+      }
+    },
     "output_precision" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -86036,6 +86151,52 @@
         }
       }
     },
+    "show_best_part" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Best Part button"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精彩片段按鈕"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精彩片段按钮"
+          }
+        }
+      }
+    },
+    "show_best_part_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A button on the player that skips to the part of the song people replay most"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放頁上的按鈕，可跳到歌曲中最常被重播的部分"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放页上的按钮，可跳到歌曲中最常被重播的部分"
+          }
+        }
+      }
+    },
     "show_nerd_stats" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -88038,6 +88199,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "睡眠定時器"
+          }
+        }
+      }
+    },
+    "sleep_timer_fade_out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fade out before pausing"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫停前淡出"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停前淡出"
+          }
+        }
+      }
+    },
+    "sleep_timer_fade_out_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gradually lowers volume over the last 30 seconds"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在最後 30 秒內逐漸降低音量"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在最后 30 秒内逐渐降低音量"
           }
         }
       }

@@ -40,3 +40,15 @@ extension L10n {
     static func iosUpdateAvailable(_ version: String) -> String { String(format: tr("ios_update_available"), locale: LanguageBundle.locale, version) }
     static var updateUpToDate: String { tr("update_up_to_date") }
 }
+
+extension L10n {
+    static var bestPart: String { tr("best_part") }
+    static var showBestPart: String { tr("show_best_part") }
+    static var showBestPartSubtitle: String { tr("show_best_part_subtitle") }
+    static var sleepTimerFadeOut: String { tr("sleep_timer_fade_out") }
+    static var sleepTimerFadeOutSubtitle: String { tr("sleep_timer_fade_out_subtitle") }
+    static var originalQueueLogic: String { tr("original_queue_logic") }
+    static var originalQueueLogicSubtitle: String { tr("original_queue_logic_subtitle") }
+    static var keepQueuedOnNewPlay: String { tr("keep_queued_on_new_play") }
+    static var keepQueuedOnNewPlaySubtitle: String { tr("keep_queued_on_new_play_subtitle") }
+}

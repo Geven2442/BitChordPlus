@@ -191,8 +191,12 @@ public final class PlaybackQueueController {
             )
             return playSongs(timeline, startIndex: 0)
         }
+        // "Keep queued songs when starting new playback" off: the hand-queued songs go with the old queue.
+        let carried = settings.keepQueuedOnNewPlay
+            ? state.songs
+            : state.songs.enumerated().filter { $0.offset <= state.currentIndex || $0.element.queueTier != .userQueue }.map(\.element)
         let result = QueueCoordinator.buildContextQueue(
-            currentTimeline: state.songs,
+            currentTimeline: carried,
             currentIndex: state.currentIndex,
             newContextSongs: fresh,
             selectedIndex: index,
@@ -874,7 +878,15 @@ public final class PlaybackQueueController {
         // playback is back in the album, the "Play next" songs played on the way stay behind it as
         // ordinary history, re-tagged context, instead of being deleted, so they can be tapped again.
         let played = QueueCoordinator.playedUserQueueIndices(timeline: next.songs, currentIndex: next.currentIndex)
-        for index in played { next.songs[index].queueTier = .context }
+        if settings.originalQueueLogic {
+            // Original BitChord: played "Play next" songs leave the queue.
+            for index in played.sorted(by: >) where index < next.currentIndex {
+                next.songs.remove(at: index)
+                next.currentIndex -= 1
+            }
+        } else {
+            for index in played { next.songs[index].queueTier = .context }
+        }
     }
 
     /// Every timeline change: the restart snapshot, and AutoPlay's empty-tail check.

@@ -366,6 +366,18 @@ struct SettingsScreen: View {
                         enabled: !checker.checking) {
                 Task { await checker.check(force: true) }
             }
+        case .showBestPart:
+            SettingsToggleRow(symbol: "sparkles", title: L10n.showBestPart,
+                              subtitle: L10n.showBestPartSubtitle, isOn: $settings.showBestPart)
+        case .sleepTimerFadeOut:
+            SettingsToggleRow(symbol: "moon.zzz", title: L10n.sleepTimerFadeOut,
+                              subtitle: L10n.sleepTimerFadeOutSubtitle, isOn: $settings.sleepTimerFadeOut)
+        case .originalQueueLogic:
+            SettingsToggleRow(symbol: "list.bullet", title: L10n.originalQueueLogic,
+                              subtitle: L10n.originalQueueLogicSubtitle, isOn: $settings.originalQueueLogic)
+        case .keepQueuedOnNewPlay:
+            SettingsToggleRow(symbol: "text.line.first.and.arrowtriangle.forward", title: L10n.keepQueuedOnNewPlay,
+                              subtitle: L10n.keepQueuedOnNewPlaySubtitle, isOn: $settings.keepQueuedOnNewPlay)
         case .showTotalDuration:
             SettingsToggleRow(symbol: "clock", title: L10n.showTotalDuration,
                               subtitle: L10n.showTotalDurationSubtitle, isOn: $settings.showTotalDuration)
