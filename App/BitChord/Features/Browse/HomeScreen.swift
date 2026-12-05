@@ -58,7 +58,10 @@ struct HomeScreen: View {
                             .frame(maxWidth: .infinity)
                             .accessibilityIdentifier("home.offlineBackup")
                     case .success(let shelves):
-                        shelfList(shelves, width: proxy.size.width)
+                        shelfList(settings.hideRecents
+                                  ? shelves.filter { $0.title.caseInsensitiveCompare(Self.recentsTitle) != .orderedSame }
+                                  : shelves,
+                                  width: proxy.size.width)
                     }
                 }
                 .padding(.bottom, 16)
@@ -98,7 +101,7 @@ struct HomeScreen: View {
 
     private func shelfList(_ shelves: [HomeShelf], width: CGFloat) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            if feed.recentlyPlayedLoading {
+            if feed.recentlyPlayedLoading && !settings.hideRecents {
                 RecentsSkeleton(listLayout: settings.homeRecentsViewType == .list, width: width)
             }
             // Keyed by position and title, like HomeScreen.kt's `shelf.title + index`.

@@ -359,6 +359,12 @@ struct SettingsScreen: View {
                         subtitle: names.isEmpty ? L10n.noLyricsSourcesEnabled : names.joined(separator: ", ")) {
                 router.present(.lyricsSources)
             }
+        case .showTotalDuration:
+            SettingsToggleRow(symbol: "clock", title: L10n.showTotalDuration,
+                              subtitle: L10n.showTotalDurationSubtitle, isOn: $settings.showTotalDuration)
+        case .hideRecents:
+            SettingsToggleRow(symbol: "clock.arrow.circlepath", title: L10n.hideRecents,
+                              subtitle: L10n.hideRecentsSubtitle, isOn: $settings.hideRecents)
         case .llmProvider:
             SettingsRow(symbol: "sparkles", title: L10n.llmProvider, value: Self.llmProviderLabel(settings.llmProvider)) {
                 pickingLlmProvider = true

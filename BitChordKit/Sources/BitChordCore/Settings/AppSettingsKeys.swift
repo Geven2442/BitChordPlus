@@ -75,6 +75,8 @@ extension AppSettings {
         case prioritizeSyllableSync = "prioritize_syllable_sync"
         case lyricsToTraditional = "lyrics_to_traditional"
         case llmProvider = "llm_provider"
+        case showTotalDuration = "show_total_duration"
+        case hideRecents = "hide_recents"
         case llmModel = "llm_model"
         case llmBaseUrl = "llm_base_url"
 

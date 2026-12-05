@@ -14631,6 +14631,29 @@
         }
       }
     },
+    "content_preferences" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Content Preferences"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "內容偏好設定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容偏好设置"
+          }
+        }
+      }
+    },
     "convert_to_audio" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31399,6 +31422,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hi-Res 無損"
+          }
+        }
+      }
+    },
+    "hide_recents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Recents"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱藏最近播放"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏最近播放"
+          }
+        }
+      }
+    },
+    "hide_recents_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home leaves out Recently played"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首頁不顯示「最近播放」"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首页不显示“最近播放”"
           }
         }
       }
@@ -86272,6 +86341,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在佇列的「正在播放」上方顯示先前播放過的歌曲"
+          }
+        }
+      }
+    },
+    "show_total_duration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show total duration"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示總時長"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示总时长"
+          }
+        }
+      }
+    },
+    "show_total_duration_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the song's full length instead of the time remaining"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示歌曲的完整長度，而非剩餘時間"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示歌曲的完整长度，而非剩余时间"
           }
         }
       }

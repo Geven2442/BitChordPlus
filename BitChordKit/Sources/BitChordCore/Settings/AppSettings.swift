@@ -380,6 +380,16 @@ public final class AppSettings {
         didSet { write(.llmProvider, llmProvider) }
     }
 
+    /// The player shows the song's length instead of the time left (Android "Show total duration").
+    public var showTotalDuration: Bool = false {
+        didSet { write(.showTotalDuration, showTotalDuration) }
+    }
+
+    /// Home leaves out "Recently played" (Android Content preferences).
+    public var hideRecents: Bool = false {
+        didSet { write(.hideRecents, hideRecents) }
+    }
+
     /// The model name; blank means the provider's default.
     public var llmModel: String = "" {
         didSet { write(.llmModel, llmModel) }
@@ -971,6 +981,8 @@ public final class AppSettings {
         lyricsOffsetMs = readInt(.lyricsOffsetMs, default: 0)
         translationLanguage = readString(.translationLanguage) ?? ""
         llmProvider = readString(.llmProvider) ?? "off"
+        showTotalDuration = readBool(.showTotalDuration, default: false)
+        hideRecents = readBool(.hideRecents, default: false)
         llmModel = readString(.llmModel) ?? ""
         llmBaseUrl = readString(.llmBaseUrl) ?? ""
         llmApiKey = readCredential(.llmApiKey)

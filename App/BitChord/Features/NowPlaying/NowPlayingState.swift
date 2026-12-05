@@ -348,8 +348,9 @@ enum PlayerTime {
     }
 
     /// Elapsed and "-remaining" for a handle at `fraction` of `duration`.
-    static func labels(fraction: Double, duration: TimeInterval) -> (elapsed: String, remaining: String) {
+    static func labels(fraction: Double, duration: TimeInterval, total: Bool = false) -> (elapsed: String, remaining: String) {
         let elapsed = max(duration, 0) * min(max(fraction, 0), 1)
+        if total { return (format(elapsed), format(max(duration, 0))) }
         return (format(elapsed), "-" + format(max(duration, 0) - floor(elapsed)))
     }
 }

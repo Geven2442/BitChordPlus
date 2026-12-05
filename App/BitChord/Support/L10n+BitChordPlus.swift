@@ -20,3 +20,11 @@ extension L10n {
     static var llmBaseUrl: String { tr("llm_base_url") }
     static var llmFooter: String { tr("llm_footer") }
 }
+
+extension L10n {
+    static var contentPreferences: String { tr("content_preferences") }
+    static var hideRecents: String { tr("hide_recents") }
+    static var hideRecentsSubtitle: String { tr("hide_recents_subtitle") }
+    static var showTotalDuration: String { tr("show_total_duration") }
+    static var showTotalDurationSubtitle: String { tr("show_total_duration_subtitle") }
+}

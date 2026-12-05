@@ -56,6 +56,8 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          lyricsSources, translationLanguage, lyricsToTraditional
     // Online AI model (BitChord+)
     case llmProvider, llmApiKey, llmModel, llmBaseUrl
+    // BitChord+: Android settings brought over
+    case showTotalDuration, hideRecents
     // Storage
     case songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -138,6 +140,7 @@ enum SettingsCatalog {
             row(.reduceDynamicBlur, L10n.reduceDynamicBlur, "blur", "performance"),
             row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"),
             row(.legacyMeshGradient, L10n.legacyMeshGradient, "background", "player"),
+            row(.showTotalDuration, L10n.showTotalDuration, "time", "length", "remaining", "player"),
             // Carries the keywords of the rows that only appear once it is on, so searching
             // "spotify" with animated covers off turns up the switch that brings that row back.
             row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify"),
@@ -187,6 +190,9 @@ enum SettingsCatalog {
                 row(.downloadWifiOnly, L10n.downloadWifiOnly, "wi-fi", "cellular", sub: true),
             ]),
             SettingsGroupSpec(id: "playback", header: L10n.playback, rows: playback),
+            SettingsGroupSpec(id: "contentPreferences", header: L10n.contentPreferences, rows: [
+                row(.hideRecents, L10n.hideRecents, "home", "recently played", "history"),
+            ]),
             SettingsGroupSpec(id: "appearance", header: L10n.appearance, rows: appearance),
             SettingsGroupSpec(id: "llmTranslation", header: L10n.llmTranslation, rows: llm),
             SettingsGroupSpec(id: "storage", header: L10n.storage, rows: [
