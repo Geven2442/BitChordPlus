@@ -54,7 +54,7 @@ final class IOSUpdateChecker {
         if latest.build > Self.currentBuild {
             let dismissed = UserDefaults.standard.integer(forKey: Self.dismissedKey)
             if force || latest.build > dismissed { offer = latest }
-            if force { lastResult = L10n.updateAvailable(latest.version) }
+            if force { lastResult = L10n.iosUpdateAvailable(latest.version) }
         } else if force {
             lastResult = L10n.updateUpToDate
         }

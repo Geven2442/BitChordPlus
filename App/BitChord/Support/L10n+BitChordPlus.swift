@@ -37,6 +37,6 @@ extension L10n {
     static var updateLater: String { tr("update_later") }
     static var checkUpdates: String { tr("check_updates") }
     static var updateCheckFailed: String { tr("update_check_failed") }
-    static func updateAvailable(_ version: String) -> String { String(format: tr("update_available"), locale: LanguageBundle.locale, version) }
+    static func iosUpdateAvailable(_ version: String) -> String { String(format: tr("ios_update_available"), locale: LanguageBundle.locale, version) }
     static var updateUpToDate: String { tr("update_up_to_date") }
 }
