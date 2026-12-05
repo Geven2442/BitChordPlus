@@ -134,7 +134,7 @@ final class SpotifyLoginWebController: NSObject, WKNavigationDelegate {
               !value.isEmpty
         else { return }
         captured = true
-        webView.pauseAllMediaPlayback()
+        await webView.pauseAllMediaPlayback()
         onConnected?(value)
     }
 
