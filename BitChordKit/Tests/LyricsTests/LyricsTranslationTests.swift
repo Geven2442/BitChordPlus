@@ -196,7 +196,11 @@ final class LyricsTranslationTests: XCTestCase {
         XCTAssertEqual(LyricsTranslator.canonicalLanguage("zh-TW"), "zh")
         XCTAssertEqual(LyricsTranslator.canonicalLanguage("pt_BR"), "pt")
         XCTAssertEqual(LyricsTranslator.canonicalLanguage("mni-Mtei"), "mni")
-        XCTAssertTrue(LyricsTranslator.sameLanguage("zh-CN", "zh-TW"))
+        // Chinese is split by script (Android BitChord+): Simplified to Traditional is a translation.
+        XCTAssertFalse(LyricsTranslator.sameLanguage("zh-CN", "zh-TW"))
+        XCTAssertFalse(LyricsTranslator.sameLanguage("zh", "zh-Hant"))
+        XCTAssertTrue(LyricsTranslator.sameLanguage("zh-TW", "zh-HK"))
+        XCTAssertTrue(LyricsTranslator.sameLanguage("zh-CN", "zh"))
         XCTAssertFalse(LyricsTranslator.sameLanguage("ja", "en"))
     }
 
@@ -338,5 +342,7 @@ final class TranslationLanguageTests: XCTestCase {
         XCTAssertEqual(LyricsTranslationTarget.resolve(preferred: "", appLanguageTag: "fr-CA"), "fr")
         XCTAssertEqual(LyricsTranslationTarget.resolve(preferred: "zh-TW", appLanguageTag: "fr-CA"), "zh-TW")
         XCTAssertEqual(LyricsTranslationTarget.resolve(preferred: "", appLanguageTag: ""), "en")
+        XCTAssertEqual(LyricsTranslationTarget.resolve(preferred: "", appLanguageTag: "zh-Hant"), "zh-TW")
+        XCTAssertEqual(LyricsTranslationTarget.resolve(preferred: "", appLanguageTag: "zh-Hans"), "zh-CN")
     }
 }

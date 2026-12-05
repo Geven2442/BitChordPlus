@@ -374,6 +374,27 @@ public final class AppSettings {
         didSet { write(.translationLanguage, translationLanguage) }
     }
 
+    /// The online AI model lyrics are translated with first (`off`, `gemini`, `openai`, `claude`).
+    /// Android BitChord+'s "Online AI model (API key)".
+    public var llmProvider: String = "off" {
+        didSet { write(.llmProvider, llmProvider) }
+    }
+
+    /// The model name; blank means the provider's default.
+    public var llmModel: String = "" {
+        didSet { write(.llmModel, llmModel) }
+    }
+
+    /// The OpenAI-compatible API address; blank means api.openai.com.
+    public var llmBaseUrl: String = "" {
+        didSet { write(.llmBaseUrl, llmBaseUrl) }
+    }
+
+    /// The person's own API key for ``llmProvider``. Keychain-backed.
+    public var llmApiKey: String = "" {
+        didSet { writeCredential(.llmApiKey, llmApiKey) }
+    }
+
     /// The databases ``syncedLyrics`` may ask. Empty is the same as off. A source added by an
     /// upgrade is enabled rather than treated as switched off (see `lyrics_sources_seen`).
     public var lyricsSources: Set<LyricsSource> = Set(LyricsSource.allCases) {
@@ -949,6 +970,10 @@ public final class AppSettings {
         lyricsBlur = readBool(.lyricsBlur, default: true)
         lyricsOffsetMs = readInt(.lyricsOffsetMs, default: 0)
         translationLanguage = readString(.translationLanguage) ?? ""
+        llmProvider = readString(.llmProvider) ?? "off"
+        llmModel = readString(.llmModel) ?? ""
+        llmBaseUrl = readString(.llmBaseUrl) ?? ""
+        llmApiKey = readCredential(.llmApiKey)
         lyricsSources = readLyricsSources()
         lyricsSourceOrder = Self.completedOrder(Self.parseNames(readString(.lyricsSourceOrder)))
         prioritizeSyllableSync = readBool(.prioritizeSyllableSync, default: false)

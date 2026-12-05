@@ -74,6 +74,10 @@ final class ScreenTourUITests: XCTestCase {
         if tapIfPresent("nowPlaying.lyrics") {
             settle(6)
             shot("lyrics")
+            if tapIfPresent("lyrics.translate") {
+                settle(10)
+                shot("lyrics-translated")
+            }
             _ = tapIfPresent("nowPlaying.lyrics")
             settle(2)
         }
@@ -98,6 +102,11 @@ final class ScreenTourUITests: XCTestCase {
             app.open(url)
             settle(4)
             shot("settings")
+            for page in 1...6 {
+                app.swipeUp()
+                settle(1)
+                shot("settings-\(page)")
+            }
         }
     }
 

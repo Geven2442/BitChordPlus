@@ -89,8 +89,17 @@ public final class LyricsTranslator: Sendable {
             return .translated(lines: Self.rebuild(lines, slots: slots, translated: cached.texts), sourceLanguage: cached.sourceLanguage, fromCache: true)
         }
 
+        // An AI model the person set up reads the whole song in context; it goes first and
+        // Google's service is the fallback (Android BitChord+ `llmResult`).
+        if let out = await LlmLyricsTranslator.shared.translate(slots.map(\.text), target: target),
+           out.count == slots.count, !out.contains(where: \.kIsBlank) {
+            await store(CachedTranslation(version: Self.cacheVersion, sourceLanguage: "und", targetLanguage: target, texts: out), key: key)
+            if Self.unchangedWeight(slots, out) * 10 >= Self.totalWeight(slots) * 9 { return .sameLanguage(target) }
+            return .translated(lines: Self.rebuild(lines, slots: slots, translated: out), sourceLanguage: "und", fromCache: false)
+        }
+
         let batches = Self.batches(slots)
-        guard let answers = await answers(for: batches, { try await self.requestBatch($0, target: target) }) else {
+        guard let answers = await repairedAnswers(for: batches, target: target) else {
             return .unavailable
         }
         let source = Self.dominantLanguage(answers)
@@ -114,10 +123,152 @@ public final class LyricsTranslator: Sendable {
             translated = retried
         }
 
+        translated = await translateLeftoverScripts(slots, translated, target: target)
+
         let entry = CachedTranslation(version: Self.cacheVersion, sourceLanguage: source, targetLanguage: target, texts: translated)
         await store(entry, key: key)
-        if Self.sameLanguage(source, target) { return .sameLanguage(source) }
+        // Same base language but another script (Simplified lyrics, Traditional chosen) is a real
+        // conversion; it only counts as "same language" when it came back essentially unchanged.
+        let unchangedMostly = Self.canonicalLanguage(source) == Self.canonicalLanguage(target)
+            && Self.unchangedWeight(slots, translated) * 10 >= Self.totalWeight(slots) * 9
+        if Self.sameLanguage(source, target) || unchangedMostly { return .sameLanguage(source) }
         return .translated(lines: Self.rebuild(lines, slots: slots, translated: translated), sourceLanguage: source, fromCache: false)
+    }
+
+    static func totalWeight(_ slots: [TextSlot]) -> Int {
+        slots.reduce(0) { $0 + $1.text.kLength }
+    }
+
+    /// Every batch answered; one whose markers did not survive (or whose request failed) is
+    /// retried one line per request instead of failing the whole song (Android BitChord+).
+    private func repairedAnswers(for batches: [Batch], target: String) async -> [BatchAnswer]? {
+        var all = [BatchAnswer]()
+        var start = 0
+        while start < batches.count {
+            let group = Array(batches[start..<min(start + Self.maxParallelRequests, batches.count)])
+            let answered = await withTaskGroup(of: (Int, BatchAnswer?).self) { tasks in
+                for (index, batch) in group.enumerated() {
+                    tasks.addTask {
+                        if let answer = try? await self.requestBatch(batch, target: target) { return (index, answer) }
+                        return (index, await self.requestLineByLine(batch, target: target))
+                    }
+                }
+                var collected = [BatchAnswer?](repeating: nil, count: group.count)
+                for await (index, answer) in tasks { collected[index] = answer }
+                return collected
+            }
+            if Task.isCancelled { return nil }
+            for answer in answered {
+                guard let answer else { return nil }
+                all.append(answer)
+            }
+            start += Self.maxParallelRequests
+        }
+        return all
+    }
+
+    /// Each line of `batch` on its own, without markers.
+    private func requestLineByLine(_ batch: Batch, target: String) async -> BatchAnswer? {
+        var parts = [BatchAnswer]()
+        for slot in batch.slots {
+            guard let answer = try? await requestBatch(Batch(slots: [slot], payload: slot.text), target: target) else { return nil }
+            parts.append(answer)
+        }
+        let source = Self.dominantLanguage(parts)
+        return BatchAnswer(translations: parts.flatMap(\.translations), sourceLanguage: source, sourceWeight: batch.payload.kLength)
+    }
+
+    /// "ja" for a line holding kana, "ko" for Hangul, else nil.
+    static func leftoverScript(_ text: String) -> String? {
+        var hangul = false
+        var kana = false
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x1100...0x11FF, 0x3130...0x318F, 0xA960...0xA97F, 0xAC00...0xD7AF, 0xD7B0...0xD7FF: hangul = true
+            case 0x3040...0x309F, 0x30A0...0x30FF, 0x31F0...0x31FF, 0xFF66...0xFF9D: kana = true
+            default: break
+            }
+        }
+        return kana ? "ja" : (hangul ? "ko" : nil)
+    }
+
+    /// A whole song goes out under one detected source language, so the Korean or Japanese lines
+    /// of an English-led song come back untouched. Lines still carrying Hangul or kana are sent
+    /// again with that language named; lines mixing scripts are cut into runs (Android BitChord+).
+    private func translateLeftoverScripts(_ slots: [TextSlot], _ translated: [String], target: String) async -> [String] {
+        var result = translated
+        var byLanguage = [String: [Int]]()
+        for index in slots.indices {
+            if let script = Self.leftoverScript(translated[index]), Self.canonicalLanguage(script) != Self.canonicalLanguage(target) {
+                byLanguage[script, default: []].append(index)
+            }
+        }
+        for (language, indices) in byLanguage {
+            let subset = indices.map { slots[$0] }
+            guard let answer = try? await requestBatch(Batch(slots: subset, payload: Self.payload(subset)), target: target, sourceLanguage: language),
+                  answer.translations.count == indices.count else { continue }
+            for (n, at) in indices.enumerated() {
+                let better = answer.translations[n]
+                if !better.kIsBlank, Self.leftoverScript(better) == nil { result[at] = better }
+            }
+        }
+        let stubborn = slots.indices.filter { Self.leftoverScript(result[$0]) != nil && Self.leftoverScript(slots[$0].text) != nil }
+        guard !stubborn.isEmpty else { return result }
+        var pieces = [Int: [ScriptRun]]()
+        for index in stubborn { pieces[index] = Self.splitRuns(slots[index].text) }
+        for language in ["ko", "ja", "en"] where Self.canonicalLanguage(language) != Self.canonicalLanguage(target) {
+            var wanted = [(Int, Int)]()
+            for index in stubborn {
+                for (r, run) in (pieces[index] ?? []).enumerated() where run.language == language && run.hasLetters {
+                    wanted.append((index, r))
+                }
+            }
+            if wanted.isEmpty { continue }
+            let subset = wanted.map { TextSlot(lineIndex: -1, background: false, text: pieces[$0.0]![$0.1].text, sectionHeader: false) }
+            guard let answer = try? await requestBatch(Batch(slots: subset, payload: Self.payload(subset)), target: target, sourceLanguage: language),
+                  answer.translations.count == wanted.count else { continue }
+            for (n, (index, r)) in wanted.enumerated() { pieces[index]![r].translated = answer.translations[n] }
+        }
+        for (index, runs) in pieces {
+            if runs.contains(where: { $0.hasLetters && $0.translated == nil }) { continue }
+            let joined = runs.map { $0.translated ?? $0.text }.joined(separator: " ")
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if !joined.kIsBlank, Self.leftoverScript(joined) == nil { result[index] = joined }
+        }
+        return result
+    }
+
+    struct ScriptRun {
+        let language: String
+        let text: String
+        let hasLetters: Bool
+        var translated: String?
+    }
+
+    static func splitRuns(_ text: String) -> [ScriptRun] {
+        func classOf(_ scalar: Unicode.Scalar) -> String? {
+            if let script = leftoverScript(String(scalar)) { return script }
+            return scalar.properties.isAlphabetic ? "en" : nil
+        }
+        var runs = [ScriptRun]()
+        var buffer = ""
+        var current: String?
+        func flush() {
+            let t = buffer.trimmingCharacters(in: .whitespaces)
+            if !t.isEmpty {
+                runs.append(ScriptRun(language: current ?? "en", text: t,
+                                      hasLetters: t.unicodeScalars.contains { $0.properties.isAlphabetic }))
+            }
+            buffer = ""
+        }
+        for scalar in text.unicodeScalars {
+            let cls = classOf(scalar)
+            if let cls, let current, cls != current { flush() }
+            if let cls { current = cls }
+            buffer.unicodeScalars.append(scalar)
+        }
+        flush()
+        return runs
     }
 
     // MARK: Romanization
@@ -388,8 +539,18 @@ public final class LyricsTranslator: Sendable {
         }
     }
 
+    /// True when no translation is needed. Chinese is split by script: Simplified (zh, zh-CN,
+    /// zh-SG, zh-Hans) and Traditional (zh-TW, zh-HK, zh-MO, zh-Hant) are different targets.
     static func sameLanguage(_ first: String, _ second: String) -> Bool {
-        canonicalLanguage(first) == canonicalLanguage(second)
+        let a = canonicalLanguage(first)
+        guard a == canonicalLanguage(second) else { return false }
+        return a != "zh" || chineseScript(first) == chineseScript(second)
+    }
+
+    static func chineseScript(_ tag: String) -> String {
+        let t = tag.replacingOccurrences(of: "_", with: "-").lowercased()
+        if t.contains("hant") || t.hasSuffix("-tw") || t.hasSuffix("-hk") || t.hasSuffix("-mo") { return "Hant" }
+        return "Hans"
     }
 
     // MARK: Rebuilding

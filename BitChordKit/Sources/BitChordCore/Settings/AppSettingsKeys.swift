@@ -74,6 +74,9 @@ extension AppSettings {
         case lyricsSourceOrder = "lyrics_source_order"
         case prioritizeSyllableSync = "prioritize_syllable_sync"
         case lyricsToTraditional = "lyrics_to_traditional"
+        case llmProvider = "llm_provider"
+        case llmModel = "llm_model"
+        case llmBaseUrl = "llm_base_url"
 
         // Library
         case replayGenres = "replay_genres"
@@ -145,7 +148,7 @@ extension AppSettings {
                 return .float
             case .audioQualityLegacy, .audioQualityWifi, .audioQualityCellular, .downloadQuality,
                  .directSourceStream, .automixPerformanceMode, .equalizerMode, .equalizerBands, .themeMode,
-                 .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
+                 .lastPlayerScreen, .translationLanguage, .llmProvider, .llmModel, .llmBaseUrl, .lyricsSources, .lyricsSourcesSeen,
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
                  .homeRecentsViewType, .pinnedPlaylists, .searchHistory, .webdavUrl,
@@ -172,6 +175,7 @@ extension AppSettings {
         case lastfmSecret = "lastfm_secret"
         case listenBrainzToken = "listenbrainz_token"
         case spotifySpdcToken = "spotify_spdc_token"
+        case llmApiKey = "llm_api_key"
         case paxSenixApiKey = "paxsenix_api_key"
         case discordToken = "discord_token"
         case webdavPassword = "webdav_password"

@@ -11,6 +11,7 @@ struct SpotifyCanvasSetupScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var tokenInput = ""
     @State private var loaded = false
+    @State private var showLogin = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -20,6 +21,18 @@ struct SpotifyCanvasSetupScreen: View {
                     .font(.body)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 4))
+            }
+            // BitChord+: sign in instead of copying the cookie by hand.
+            Section {
+                Button {
+                    showLogin = true
+                } label: {
+                    Label(settings.spotifySpdcToken.isEmpty ? L10n.spotifySignIn : L10n.spotifyConnected,
+                          systemImage: settings.spotifySpdcToken.isEmpty ? "person.crop.circle.badge.plus" : "checkmark.circle.fill")
+                        .fontWeight(.semibold)
+                }
+            } footer: {
+                Text(L10n.spotifyFooter)
             }
             Section {
                 SettingsToggleRow(title: L10n.spotifyCanvasAutoHide, subtitle: L10n.spotifyCanvasAutoHideSubtitle,
@@ -51,6 +64,10 @@ struct SpotifyCanvasSetupScreen: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle(L10n.spotifyCanvasSetup)
+        .fullScreenCover(isPresented: $showLogin, onDismiss: { tokenInput = settings.spotifySpdcToken }) {
+            SpotifyLoginScreen()
+                .environment(settings)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             guard !loaded else { return }

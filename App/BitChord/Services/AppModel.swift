@@ -263,6 +263,18 @@ final class AppModel {
             clearBrowserCookies: { await YouTubeBrowserCookies.clearGoogleCookies(in: WKWebsiteDataStore.default().httpCookieStore) }
         )
 
+        // The AI model lyrics are translated with first, read fresh for every song.
+        LlmLyricsTranslator.shared.configure { [settings] in
+            await MainActor.run {
+                LlmLyricsConfig(
+                    provider: LlmLyricsConfig.Provider(rawValue: settings.llmProvider) ?? .off,
+                    apiKey: settings.llmApiKey,
+                    model: settings.llmModel,
+                    baseUrl: settings.llmBaseUrl
+                )
+            }
+        }
+
         let ceiling = PlaybackQualityCeiling(settings: settings, network: network)
         qualityCeiling = ceiling
         streamResolver = StreamResolver.standard(

@@ -83,7 +83,14 @@ public enum LyricsTranslationTarget {
     /// zh-TW.
     public static func resolve(preferred: String, appLanguageTag: String) -> String {
         if !preferred.kIsBlank { return preferred }
-        let base = Locale(identifier: appLanguageTag).language.languageCode?.identifier ?? ""
+        let language = Locale(identifier: appLanguageTag).language
+        let base = language.languageCode?.identifier ?? ""
+        if base == "zh" {
+            // Google answers a bare "zh" in Simplified; Traditional must be asked for as zh-TW.
+            let script = language.script?.identifier
+            let region = language.region?.identifier ?? ""
+            return script == "Hant" || ["TW", "HK", "MO"].contains(region) ? "zh-TW" : "zh-CN"
+        }
         return base.isEmpty ? "en" : base
     }
 

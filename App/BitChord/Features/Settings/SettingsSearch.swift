@@ -54,6 +54,8 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, syncedLyrics, lyricsBlur,
          lyricsSources, translationLanguage, lyricsToTraditional
+    // Online AI model (BitChord+)
+    case llmProvider, llmApiKey, llmModel, llmBaseUrl
     // Storage
     case songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -94,6 +96,8 @@ struct SettingsVisibility: Hashable {
     var alternateIcons = true
     /// Sharing the log file only means something while it is being kept.
     var diagnosticLog = true
+    /// The AI model's key, model and address rows only once a provider is picked.
+    var llmProvider = "off"
 }
 
 /// The Settings screen's rows, grouped and filtered.
@@ -155,6 +159,15 @@ enum SettingsCatalog {
             ]
         }
 
+        var llm = [row(.llmProvider, L10n.llmProvider, "ai", "llm", "gemini", "openai", "claude", "translate", "lyrics")]
+        if v.llmProvider != "off" {
+            llm.append(row(.llmApiKey, L10n.llmApiKey, "api", "key", "token"))
+            llm.append(row(.llmModel, L10n.llmModel, "model"))
+            if v.llmProvider == "openai" {
+                llm.append(row(.llmBaseUrl, L10n.llmBaseUrl, "url", "endpoint", "base"))
+            }
+        }
+
         return [
             SettingsGroupSpec(id: "account", header: nil, rows: [
                 // The row opens the scrobbling screen, so the services it signs into are worth
@@ -175,6 +188,7 @@ enum SettingsCatalog {
             ]),
             SettingsGroupSpec(id: "playback", header: L10n.playback, rows: playback),
             SettingsGroupSpec(id: "appearance", header: L10n.appearance, rows: appearance),
+            SettingsGroupSpec(id: "llmTranslation", header: L10n.llmTranslation, rows: llm),
             SettingsGroupSpec(id: "storage", header: L10n.storage, rows: [
                 row(.songCacheLimit, L10n.songCacheLimit, "cache", "space"),
                 row(.clearSongCache, L10n.clearSongCache, "cache", "free space"),

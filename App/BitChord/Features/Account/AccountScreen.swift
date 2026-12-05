@@ -15,6 +15,7 @@ struct AccountScreen: View {
     @Environment(AppSettings.self) private var settings
     @Environment(AppRouter.self) private var router
     @State private var alert: AccountAlert?
+    @State private var showSpotifyLogin = false
 
     var body: some View {
         let identity = AccountIdentity(model.accounts)
@@ -51,6 +52,22 @@ struct AccountScreen: View {
                 }
             }
 
+            // BitChord+: Spotify sign-in for Canvas animated covers (Android BitChord+ 1.9+).
+            SettingsGroup(header: "Spotify", footer: L10n.spotifyFooter) {
+                if settings.spotifySpdcToken.isEmpty {
+                    SettingsRow(symbol: "music.note.list", title: L10n.spotifySignIn,
+                                subtitle: L10n.spotifySignInSubtitle) {
+                        showSpotifyLogin = true
+                    }
+                } else {
+                    SettingsRow(symbol: "music.note.list", title: "Spotify", subtitle: L10n.spotifyConnected)
+                    SettingsCenteredActionRow(label: L10n.spotifyDisconnect) {
+                        settings.spotifySpdcToken = ""
+                        Task { await SpotifyLogin.clearWebSession() }
+                    }
+                }
+            }
+
             SettingsGroup(header: L10n.richPresence, footer: L10n.richPresenceFooter) {
                 SettingsRow(symbol: AppSymbol.discord, title: L10n.discord,
                             subtitle: AccountScrobbling.discordSubtitle(settings)) {
@@ -72,6 +89,10 @@ struct AccountScreen: View {
         .settingsGroupList()
         .contentMargins(.bottom, 24, for: .scrollContent)
         .navigationTitle(L10n.accountScrobbling)
+        .fullScreenCover(isPresented: $showSpotifyLogin) {
+            SpotifyLoginScreen()
+                .environment(settings)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .accountAlert($alert) { which in
             switch which {

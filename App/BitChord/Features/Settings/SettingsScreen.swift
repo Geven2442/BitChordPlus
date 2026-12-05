@@ -30,6 +30,9 @@ struct SettingsScreen: View {
     @State private var pickingDirectSourceStream = false
     @State private var pickingLanguage = false
     @State private var openingSpotifyCanvas = false
+    @State private var pickingLlmProvider = false
+    @State private var editingLlm: SettingsRowID?
+    @State private var llmInput = ""
     // What the last export or import did, shown on the row that did it rather than as a toast: a
     // backup is the one action here whose outcome nobody can check by looking at the app
     // afterwards. Held per direction, or an import's result reports itself under "Export".
@@ -93,6 +96,36 @@ struct SettingsScreen: View {
         .navigationTitle(L10n.settings)
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(isPresented: $openingSpotifyCanvas) { SpotifyCanvasSetupScreen() }
+        .confirmationDialog(L10n.llmProvider, isPresented: $pickingLlmProvider, titleVisibility: .visible) {
+            ForEach(LlmLyricsConfig.Provider.allCases, id: \.self) { provider in
+                Button(Self.llmProviderLabel(provider.rawValue)) { settings.llmProvider = provider.rawValue }
+            }
+            Button(L10n.cancel, role: .cancel) {}
+        } message: {
+            Text(L10n.llmFooter)
+        }
+        .alert(llmEditTitle, isPresented: Binding(get: { editingLlm != nil }, set: { if !$0 { editingLlm = nil } })) {
+            if editingLlm == .llmApiKey {
+                SecureField(L10n.llmApiKey, text: $llmInput)
+            } else {
+                TextField(editingLlm == .llmBaseUrl ? LlmLyricsConfig.defaultOpenAIBase
+                          : LlmLyricsConfig.defaultModel(LlmLyricsConfig.Provider(rawValue: settings.llmProvider) ?? .off),
+                          text: $llmInput)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            Button(L10n.save) {
+                let value = llmInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                switch editingLlm {
+                case .llmApiKey: settings.llmApiKey = value
+                case .llmModel: settings.llmModel = value
+                case .llmBaseUrl: settings.llmBaseUrl = value
+                default: break
+                }
+                editingLlm = nil
+            }
+            Button(L10n.cancel, role: .cancel) { editingLlm = nil }
+        }
         .task {
             for await status in app.network.statusUpdates() {
                 metered = status.isMetered
@@ -135,12 +168,30 @@ struct SettingsScreen: View {
 
     // MARK: - State
 
+    private var llmEditTitle: String {
+        switch editingLlm {
+        case .llmApiKey: return L10n.llmApiKey
+        case .llmBaseUrl: return L10n.llmBaseUrl
+        default: return L10n.llmModel
+        }
+    }
+
+    static func llmProviderLabel(_ raw: String) -> String {
+        switch LlmLyricsConfig.Provider(rawValue: raw) ?? .off {
+        case .off: return L10n.llmOff
+        case .gemini: return L10n.llmGemini
+        case .openai: return L10n.llmOpenAI
+        case .claude: return L10n.llmClaude
+        }
+    }
+
     private var visibility: SettingsVisibility {
         SettingsVisibility(automix: settings.smartFadeEnabled,
                            animatedCanvas: settings.animatedCanvas,
                            syncedLyrics: settings.syncedLyrics,
                            alternateIcons: UIApplication.shared.supportsAlternateIcons,
-                           diagnosticLog: settings.keepDiagnosticLog)
+                           diagnosticLog: settings.keepDiagnosticLog,
+                           llmProvider: settings.llmProvider)
     }
 
     private var backup: SettingsBackup {
@@ -307,6 +358,30 @@ struct SettingsScreen: View {
             SettingsRow(symbol: "globe", title: L10n.lyricsSources,
                         subtitle: names.isEmpty ? L10n.noLyricsSourcesEnabled : names.joined(separator: ", ")) {
                 router.present(.lyricsSources)
+            }
+        case .llmProvider:
+            SettingsRow(symbol: "sparkles", title: L10n.llmProvider, value: Self.llmProviderLabel(settings.llmProvider)) {
+                pickingLlmProvider = true
+            }
+        case .llmApiKey:
+            SettingsRow(symbol: "key.fill", title: L10n.llmApiKey,
+                        subtitle: settings.llmApiKey.isEmpty ? L10n.llmKeyNotSet : L10n.llmKeySet) {
+                llmInput = ""
+                editingLlm = .llmApiKey
+            }
+        case .llmModel:
+            SettingsRow(symbol: "cpu", title: L10n.llmModel,
+                        subtitle: settings.llmModel.isEmpty
+                            ? LlmLyricsConfig.defaultModel(LlmLyricsConfig.Provider(rawValue: settings.llmProvider) ?? .off)
+                            : settings.llmModel) {
+                llmInput = settings.llmModel
+                editingLlm = .llmModel
+            }
+        case .llmBaseUrl:
+            SettingsRow(symbol: "link", title: L10n.llmBaseUrl,
+                        subtitle: settings.llmBaseUrl.isEmpty ? LlmLyricsConfig.defaultOpenAIBase : settings.llmBaseUrl) {
+                llmInput = settings.llmBaseUrl
+                editingLlm = .llmBaseUrl
             }
         case .translationLanguage:
             SettingsRow(symbol: "character.bubble", title: L10n.translationLanguage,
