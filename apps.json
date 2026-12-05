@@ -1,0 +1,24 @@
+{
+  "name": "BitChord+",
+  "identifier": "com.geven.bitchordplus.source",
+  "subtitle": "BitChord+ for iPhone and iPad",
+  "website": "https://github.com/Geven2442/BitChordPlus",
+  "apps": [{
+    "name": "BitChord+",
+    "bundleIdentifier": "com.geven.bitchordplus",
+    "developerName": "Geven2442",
+    "subtitle": "YouTube Music player",
+    "localizedDescription": "BitChord+ for iOS and iPadOS.",
+    "iconURL": "https://raw.githubusercontent.com/Geven2442/BitChordPlus/main/Logo.png",
+    "tintColor": "FA2D48",
+    "versions": [{
+      "version": "1.0.117",
+      "buildVersion": "117",
+      "date": "2026-12-05T07:33:22Z",
+      "size": 33310416,
+      "minOSVersion": "17.0",
+      "localizedDescription": "Build 117 (28a42f9)",
+      "downloadURL": "https://github.com/Geven2442/BitChordPlus/raw/ios-builds/BitChordPlus-iOS-117.ipa"
+    }]
+  }]
+}
