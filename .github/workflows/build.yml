@@ -1,0 +1,38 @@
+# Builds BitChordRefresher.exe on Windows and keeps it on the rolling `refresher-latest`
+# pre-release (never "latest", so the Android app's update check never sees it).
+name: Build BitChord+ Refresher
+on:
+  push:
+    branches: [refresher]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install NASM (aws-lc)
+        run: choco install nasm -y --no-progress
+      - name: Build
+        shell: bash
+        run: |
+          export PATH="/c/Program Files/NASM:$PATH"
+          cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitChordRefresher
+          path: target/release/BitChordRefresher.exe
+      - name: Publish pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete refresher-latest --cleanup-tag --yes -R "${{ github.repository }}" || true
+          gh release create refresher-latest "target/release/BitChordRefresher.exe" -R "${{ github.repository }}" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "BitChord+ 自動續簽（Windows）" \
+            --notes "下載 BitChordRefresher.exe，雙擊執行。iPad 用 USB 接上電腦時，會自動續簽 LiveContainer + SideStore、SideStore 和主畫面上的 BitChord+（並更新到最新版）。沿用 iloader 存好的 Apple ID。Build ${GITHUB_SHA::7}."
