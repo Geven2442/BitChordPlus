@@ -35,4 +35,4 @@ jobs:
           gh release create refresher-latest "target/release/BitChordRefresher.exe" -R "${{ github.repository }}" \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "BitChord+ 自動續簽（Windows）" \
-            --notes "下載 BitChordRefresher.exe，雙擊執行。iPad 用 USB 接上電腦時，會自動續簽 LiveContainer + SideStore、SideStore 和主畫面上的 BitChord+（並更新到最新版）。沿用 iloader 存好的 Apple ID。Build ${GITHUB_SHA::7}."
+            --notes "下載 BitChordRefresher.exe，雙擊執行。iPad 用 USB 接上電腦（或開啟 iTunes Wi-Fi 同步後在同一個網路）時，會自動續簽 LiveContainer + SideStore、SideStore 和主畫面上的 BitChord+（並更新到最新版）。沿用 iloader 存好的 Apple ID。Build ${GITHUB_SHA::7}."

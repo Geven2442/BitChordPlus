@@ -1,6 +1,7 @@
 // BitChord+ Refresher: keeps sideloaded apps on an iPhone/iPad from expiring, from a Windows PC.
 //
-// Runs in the background (started at logon). Whenever an iOS device is connected by USB and its
+// Runs in the background (started at logon). Whenever an iOS device is reachable (USB, or Wi-Fi
+// once iTunes "sync over Wi-Fi" is on) and its
 // apps were last signed more than REFRESH_AFTER ago, it re-signs and reinstalls, with the Apple ID
 // iloader already saved on this PC:
 //   - LiveContainer + SideStore (apps inside LiveContainer need nothing more)
@@ -237,7 +238,7 @@ async fn watch() {
 async fn refresh_all_connected(config: &mut Config, force: bool) {
     let udids = usb_devices().await;
     if udids.is_empty() {
-        ui::message(APP_NAME, "沒有偵測到用 USB 接上的 iPhone／iPad。".to_string());
+        ui::message(APP_NAME, "沒有偵測到 iPhone／iPad（USB，或已開啟 iTunes Wi-Fi 同步且在同一個網路）。".to_string());
         return;
     }
     for udid in udids {
@@ -266,18 +267,27 @@ async fn usbmuxd() -> Result<UsbmuxdConnection, String> {
 async fn usb_devices() -> Vec<String> {
     let Ok(mut mux) = usbmuxd().await else { return vec![] };
     let Ok(devices) = mux.get_devices().await else { return vec![] };
-    let mut out: Vec<String> = devices
-        .into_iter()
-        .filter(|d| matches!(d.connection_type, Connection::Usb))
-        .map(|d| d.udid)
-        .collect();
-    out.dedup();
+    // USB, and Wi-Fi too once "Sync with this iPad over Wi-Fi" is on in iTunes (one cable
+    // connection to turn it on); a device seen both ways is listed once.
+    let mut out: Vec<String> = Vec::new();
+    for d in devices {
+        if matches!(d.connection_type, Connection::Usb | Connection::Network(_)) && !out.contains(&d.udid) {
+            out.push(d.udid);
+        }
+    }
     out
 }
 
 async fn provider_for(udid: &str) -> Result<UsbmuxdProvider, String> {
     let mut mux = usbmuxd().await?;
-    let device = mux.get_device(udid).await.map_err(|e| format!("找不到裝置：{e}"))?;
+    // Prefer the cable when the device is reachable both ways.
+    let devices = mux.get_devices().await.map_err(|e| format!("找不到裝置：{e}"))?;
+    let device = devices
+        .iter()
+        .filter(|d| d.udid == udid)
+        .min_by_key(|d| if matches!(d.connection_type, Connection::Usb) { 0 } else { 1 })
+        .cloned()
+        .ok_or("找不到裝置")?;
     let addr = UsbmuxdAddr::from_env_var().map_err(|e| e.to_string())?;
     Ok(device.to_provider(addr, "iloader"))
 }
