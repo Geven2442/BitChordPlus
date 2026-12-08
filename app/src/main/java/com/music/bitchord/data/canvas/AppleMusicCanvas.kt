@@ -203,8 +203,10 @@ object AppleMusicCanvas {
 
         var score = 10
 
-        val wantTitle = title.normalizeForMatch()
-        val hitTitle = hitName.normalizeForMatch()
+        // On an album search the "title" is a release name, and Apple's carries
+        // a "- EP" / "- Single" the other side never has.
+        val wantTitle = if (albumIsSelf) title.normalizeAlbumForMatch() else title.normalizeForMatch()
+        val hitTitle = if (albumIsSelf) hitName.normalizeAlbumForMatch() else hitName.normalizeForMatch()
         score += when {
             hitTitle == wantTitle -> 15
             hitTitle.contains(wantTitle) || wantTitle.contains(hitTitle) -> 7
@@ -214,8 +216,8 @@ object AppleMusicCanvas {
         }
 
         if (!album.isNullOrBlank() && hitAlbum.isNotBlank()) {
-            val wantAlbum = album.normalizeForMatch()
-            val gotAlbum = hitAlbum.normalizeForMatch()
+            val wantAlbum = album.normalizeAlbumForMatch()
+            val gotAlbum = hitAlbum.normalizeAlbumForMatch()
             score += when {
                 gotAlbum == wantAlbum -> 20
                 gotAlbum.contains(wantAlbum) || wantAlbum.contains(gotAlbum) -> 10

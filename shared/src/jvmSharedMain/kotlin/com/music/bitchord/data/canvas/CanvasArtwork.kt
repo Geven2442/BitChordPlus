@@ -59,11 +59,44 @@ data class CanvasArtwork(
                 titleArtists.all { want -> ourArtists.any { it == want } })
 
         val albumOk = album.isNullOrBlank() || wantAlbum.isNullOrBlank() ||
-            album.normalizeForMatch() == wantAlbum.normalizeForMatch()
+            album.normalizeAlbumForMatch() == wantAlbum.normalizeAlbumForMatch()
 
         return titleOk && artistOk && albumOk
     }
+
+    /**
+     * [matches] for a clip looked up by release rather than by track, where
+     * the "title" is itself an album name and so gets the album's folding —
+     * Apple's "춤 (CHOOM) - EP" is the album page's "춤 (CHOOM)".
+     */
+    fun matchesRelease(wantAlbum: String, wantArtist: String): Boolean {
+        val name = title ?: album
+        val nameOk = name == null || wantAlbum.isBlank() ||
+            name.normalizeAlbumForMatch() == wantAlbum.normalizeAlbumForMatch()
+        return nameOk && matches(wantTitle = "", wantArtist = wantArtist, wantAlbum = wantAlbum)
+    }
 }
+
+/**
+ * [normalizeForMatch] for a release name, with the release-type label the
+ * stores append taken off first.
+ *
+ * Apple names every EP "<name> - EP" and every single "<name> - Single";
+ * YouTube Music, Spotify and Tidal call the same records plain "<name>". Held
+ * to exact equality, that one suffix turned down Apple's clip for every EP and
+ * single the moment the player knew the album — BABYMONSTER's "LOCKED IN" on
+ * "춤 (CHOOM) - EP" against YouTube's "춤 (CHOOM)" — which is why a track
+ * could show its moving cover while its album was still loading and lose it
+ * once the album arrived. Editions ("Deluxe", "Remastered") are left alone:
+ * those are different records, often with different clips.
+ */
+fun String.normalizeAlbumForMatch(): String =
+    RELEASE_TYPE_SUFFIX.replace(trim(), "").normalizeForMatch()
+
+private val RELEASE_TYPE_SUFFIX = Regex(
+    "(?:\\s*[-\u2013\u2014]\\s*|\\s*[(\\[]\\s*)(?:ep|single|lp|mini album)\\s*[)\\]]?\\s*$",
+    RegexOption.IGNORE_CASE,
+)
 
 /**
  * Case, accents and punctuation all differ between YouTube Music, Apple and
