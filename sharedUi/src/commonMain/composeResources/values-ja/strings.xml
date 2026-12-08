@@ -104,8 +104,8 @@
     <string name="open_lyrics">Lyrics</string>
     <string name="pause">一時停止</string>
     <string name="play">再生</string>
-    <string name="played_by">Played by %1$s</string>
-    <string name="playing_from">Playing from %1$s</string>
+    <string name="played_by">%1$s が再生</string>
+    <string name="playing_from">再生元：%1$s</string>
     <string name="playing_radio">%1$s ラジオを再生中</string>
     <string name="queue">再生キュー</string>
     <string name="remove_from_liked">高く評価した音楽から削除</string>

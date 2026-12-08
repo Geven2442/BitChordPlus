@@ -1643,4 +1643,10 @@
     <string name="replay_year_summary_minutes">Menit didengarkan</string>
     <string name="replay_year_mute">Bisukan cerita</string>
     <string name="replay_year_unmute">Bunyikan cerita</string>
+    <string name="rescue_unplayable">Replace unplayable songs automatically</string>
+    <string name="rescue_unplayable_subtitle">When a song is no longer available (removed or region-locked), find another upload of the same song by the same artist and play it. Covers, DJ, instrumental and live versions are never used</string>
+    <string name="rescue_updates_playlists">Update my playlists too</string>
+    <string name="rescue_updates_playlists_subtitle">Also put the working version into the playlist the song was played from, if the playlist is yours</string>
+    <string name="rescue_toast">“%1$s” isn\'t available, playing another upload instead</string>
+    <string name="rescue_toast_playlist">“%1$s” isn\'t available, replaced it with a working upload in your playlist</string>
 </resources>

@@ -26,6 +26,7 @@ import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.AccountTerminatedException
 import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.GeographicRestrictionException
 import org.schabi.newpipe.extractor.exceptions.PaidContentException
 import org.schabi.newpipe.extractor.exceptions.PrivateContentException
@@ -1115,11 +1116,32 @@ object StreamResolver {
         is PrivateContentException -> "This track is private"
         is AccountTerminatedException -> "The channel behind this track was terminated"
         is SoundCloudGoPlusContentException -> "This track needs SoundCloud Go+"
+        // YouTube's own "not available" status, which every client answers
+        // identically for a track that was taken down, re-released under a new
+        // id, or blocked for this region. Matched on the status rather than the
+        // class alone: NewPipe files a bot check ("LOGIN_REQUIRED") under the
+        // same type, and that one *is* worth asking again about later. Seen as
+        // three extraction attempts and two more recoveries per play, around
+        // ten seconds each, for an answer the first request already gave.
+        is ContentNotAvailableException ->
+            if (isGoneStatus(e.message)) UNAVAILABLE_REASON else null
         // ExoPlayer and the coroutine machinery both wrap freely, and the
         // classification has to survive being wrapped or it never fires: the
         // failure that reaches [resolveUncached] arrives as whatever the last
         // layer chose to throw it as.
         else -> e.cause?.takeIf { it !== e }?.let(::permanentReason)
+    }
+
+    /** What a track YouTube answers "not available" for is reported as. */
+    const val UNAVAILABLE_REASON = "This track isn't available (removed or region-locked)"
+
+    private fun isGoneStatus(message: String?): Boolean {
+        val text = message ?: return false
+        if ("LOGIN_REQUIRED" in text) return false
+        return "UNPLAYABLE" in text ||
+            "Got error ERROR" in text ||
+            "not available" in text ||
+            "unavailable" in text.lowercase()
     }
 
     /** How many times the watch page is worth asking for before giving up. */

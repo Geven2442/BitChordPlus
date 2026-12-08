@@ -355,6 +355,8 @@ fun SettingsScreen(
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
     val originalQueueLogic by AppSettings.originalQueueLogic.collectAsStateWithLifecycle()
     val keepQueuedOnNewPlay by AppSettings.keepQueuedOnNewPlay.collectAsStateWithLifecycle()
+    val rescueUnplayable by AppSettings.rescueUnplayable.collectAsStateWithLifecycle()
+    val rescueUpdatesPlaylists by AppSettings.rescueUpdatesPlaylists.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
     val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
@@ -2296,6 +2298,28 @@ fun SettingsScreen(
                     trailing = { IosSwitch(checked = keepQueuedOnNewPlay, onCheckedChange = AppSettings::setKeepQueuedOnNewPlay) },
                     onClick = { AppSettings.setKeepQueuedOnNewPlay(!keepQueuedOnNewPlay) },
                 )
+            }
+            val rescueTitle = stringResource(R.string.rescue_unplayable)
+            row(rescueTitle, "unavailable", "region", "skip", "replace", "version", "playlist") {
+                SettingsRow(
+                    icon = SfIcons.Cached,
+                    title = rescueTitle,
+                    subtitle = stringResource(R.string.rescue_unplayable_subtitle),
+                    trailing = { IosSwitch(checked = rescueUnplayable, onCheckedChange = AppSettings::setRescueUnplayable) },
+                    onClick = { AppSettings.setRescueUnplayable(!rescueUnplayable) },
+                )
+            }
+            if (rescueUnplayable) {
+                val rescuePlaylistTitle = stringResource(R.string.rescue_updates_playlists)
+                row(rescuePlaylistTitle, "unavailable", "replace", "playlist", "update") {
+                    SettingsRow(
+                        icon = SfIcons.PlaylistPlay,
+                        title = rescuePlaylistTitle,
+                        subtitle = stringResource(R.string.rescue_updates_playlists_subtitle),
+                        trailing = { IosSwitch(checked = rescueUpdatesPlaylists, onCheckedChange = AppSettings::setRescueUpdatesPlaylists) },
+                        onClick = { AppSettings.setRescueUpdatesPlaylists(!rescueUpdatesPlaylists) },
+                    )
+                }
             }
             val hideSongStatusTitle = stringResource(R.string.hide_song_status)
             row(hideSongStatusTitle, "player", "playing from", "played by") {

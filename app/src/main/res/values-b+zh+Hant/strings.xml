@@ -1684,4 +1684,10 @@
     <string name="replay_year_summary_minutes">收聽分鐘數</string>
     <string name="replay_year_mute">將故事靜音</string>
     <string name="replay_year_unmute">取消故事靜音</string>
+    <string name="rescue_unplayable">自動替換無法播放的歌曲</string>
+    <string name="rescue_unplayable_subtitle">歌曲被下架或在你的地區無法播放時，自動找同一位歌手的同一首歌的其他上架版本來播放。不會改用翻唱、DJ、伴奏或現場版</string>
+    <string name="rescue_updates_playlists">一併更新我的歌單</string>
+    <string name="rescue_updates_playlists_subtitle">如果是你自己的歌單，也把歌單裡播不了的那首換成能播的版本</string>
+    <string name="rescue_toast">「%1$s」無法播放，已改播其他上架版本</string>
+    <string name="rescue_toast_playlist">「%1$s」無法播放，已改播其他上架版本並更新歌單</string>
 </resources>

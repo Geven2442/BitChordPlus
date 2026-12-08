@@ -1483,6 +1483,11 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
 
+        // Read-ahead is the first to learn that a queued track's id has gone
+        // dead, a whole song before the queue reaches it. Handing that over
+        // here is what lets the stand-in be in place by then.
+        AudioCache.onUnplayableAhead = { id -> scope.launch { rescueUpcoming(id) } }
+
         if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
             com.music.bitchord.data.innertube.Innertube.cookie = com.music.bitchord.auth.AuthStore(this).cookie
         }
@@ -5015,6 +5020,10 @@ class PlaybackService : MediaLibraryService() {
             // the middle of the last one. Releasing the choice without dropping
             // the bytes would trade one stuck track for a corrupt one.
             if (givingUp) {
+                // The id is dead, not the song. Another upload of the same
+                // recording is usually one search away — see [UnplayableRescue] —
+                // and playing it is a better answer than moving on.
+                if (verdict != null && rescueCurrent(item)) return@launch
                 // A track nobody can play must not leave the player parked in
                 // IDLE on it. Nothing else in this service calls prepare() again,
                 // so before this the queue simply stopped: the notification kept
@@ -5349,6 +5358,134 @@ class PlaybackService : MediaLibraryService() {
         // resumes exactly as far as the listener had asked for. Calling play()
         // would un-pause a queue they had paused.
         exoPlayer.prepare()
+    }
+
+    /** Ids [rescueUpcoming] is already working on, so repeated warm-ups do not stack. */
+    private val rescuingAhead = mutableSetOf<String>()
+
+    /** Whether [item] is a YouTube track a search could find another upload of. */
+    private fun isRescuable(item: MediaItem): Boolean {
+        if (!AppSettings.rescueUnplayable.value) return false
+        if (ListenTogether.state.value.controlsLocked) return false
+        val id = item.mediaId
+        if (SourceRegistry.parseTrackKey(id) != null) return false
+        if (id.startsWith("content://") || id.startsWith("file://")) return false
+        val song = item.toSong()
+        return song.localUri == null && song.title.isNotBlank()
+    }
+
+    /**
+     * [replacement] dressed as the queue entry [old] was: same tier, entry id,
+     * place in a shuffle and "Playing from", so to the queue it is the same row.
+     */
+    private fun rescuedItem(old: MediaItem, replacement: Song): MediaItem {
+        val was = old.toSong()
+        val song = replacement.copy(
+            queueTier = was.queueTier,
+            queueEntryId = was.queueEntryId,
+            radioName = was.radioName,
+            playbackSource = was.playbackSource,
+            playbackSourceType = was.playbackSourceType,
+            playbackSourceId = was.playbackSourceId,
+            setVideoId = null,
+        )
+        return QueueShuffle.withQueueMetadata(
+            song.toMediaItem(),
+            newEntryId = old.queueEntryId,
+            newCanonicalIndex = old.canonicalIndex,
+            newTier = old.queueTier,
+            newContextCycleId = old.contextCycleId,
+        )
+    }
+
+    /**
+     * Puts a stand-in in place of the current track, whose id YouTube has just
+     * refused for good, and starts it from the top.
+     *
+     * @return false when there was nothing faithful enough to play, or the
+     *   queue moved on while looking; the caller then skips as before.
+     */
+    private suspend fun rescueCurrent(item: MediaItem): Boolean {
+        if (!isRescuable(item)) return false
+        val mediaId = item.mediaId
+        val original = item.toSong()
+        val replacement = withContext(Dispatchers.IO) { UnplayableRescue.replacementFor(original) } ?: return false
+        val swapped = withContext(Dispatchers.Main) {
+            val live = this@PlaybackService.player ?: return@withContext false
+            if (live.currentMediaItem?.mediaId != mediaId) return@withContext false
+            val index = live.currentMediaItemIndex
+            recoveries.remove(mediaId)
+            // Not a quality swap: the dead track never played a note, so the
+            // stand-in is booked as the track that started — history, lyrics
+            // and all — by the ordinary transition path.
+            live.replaceMediaItem(index, rescuedItem(live.currentMediaItem ?: item, replacement))
+            live.seekTo(index, 0L)
+            live.prepare()
+            true
+        }
+        if (swapped) {
+            TrackLog.w("BitChord", "$mediaId is gone; playing ${replacement.videoId} in its place", about = mediaId)
+            afterRescue(original, replacement, announce = true)
+        }
+        return swapped
+    }
+
+    /**
+     * The same, for a track still waiting in the queue: read-ahead found its
+     * id dead while the one before it was playing, so the stand-in goes in now
+     * and the queue reaches a track that plays.
+     */
+    private fun rescueUpcoming(videoId: String) {
+        val live = player ?: return
+        if (!rescuingAhead.add(videoId)) return
+        val current = live.currentMediaItemIndex
+        val index = (0 until live.mediaItemCount).firstOrNull {
+            it != current && live.getMediaItemAt(it).mediaId == videoId
+        }
+        val item = index?.let(live::getMediaItemAt)
+        if (item == null || !isRescuable(item)) {
+            rescuingAhead.remove(videoId)
+            return
+        }
+        val original = item.toSong()
+        scope.launch(TrackLog.about(videoId)) {
+            try {
+                val replacement = withContext(Dispatchers.IO) { UnplayableRescue.replacementFor(original) }
+                    ?: return@launch
+                val swapped = withContext(Dispatchers.Main) {
+                    val p = this@PlaybackService.player ?: return@withContext false
+                    val at = (0 until p.mediaItemCount).firstOrNull {
+                        it != p.currentMediaItemIndex && p.getMediaItemAt(it).mediaId == videoId
+                    } ?: return@withContext false
+                    // Never under a transition already under way; the current-
+                    // track path picks it up when it arrives, from the answer
+                    // just cached.
+                    if (at == p.nextMediaItemIndex && QueueShuffle.isNextItemImminent(p)) return@withContext false
+                    p.replaceMediaItem(at, rescuedItem(p.getMediaItemAt(at), replacement))
+                    true
+                }
+                if (swapped) {
+                    TrackLog.i("BitChord", "queued $videoId is gone; ${replacement.videoId} stands in for it", about = videoId)
+                    afterRescue(original, replacement, announce = false)
+                }
+            } finally {
+                rescuingAhead.remove(videoId)
+            }
+        }
+    }
+
+    /** Writes the stand-in back to the listener's playlist, and says so. */
+    private fun afterRescue(original: Song, replacement: Song, announce: Boolean) {
+        scope.launch {
+            val changed = AppSettings.rescueUpdatesPlaylists.value &&
+                withContext(Dispatchers.IO) { UnplayableRescue.repairPlaylist(original, replacement) }
+            if (!announce && !changed) return@launch
+            val text = getString(
+                if (changed) R.string.rescue_toast_playlist else R.string.rescue_toast,
+                original.title,
+            )
+            Toast.makeText(this@PlaybackService, text, Toast.LENGTH_SHORT).show()
+        }
     }
 
     /**
@@ -8783,6 +8920,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        AudioCache.onUnplayableAhead = null
         statusBarLyrics.cancel()
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()

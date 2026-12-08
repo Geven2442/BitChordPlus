@@ -735,6 +735,12 @@ object AppSettings {
     /** Starting a new playlist/album keeps songs queued with "play next" that haven't played yet. */
     val keepQueuedOnNewPlay = MutableStateFlow(true)
 
+    /** When a track's id stops playing, look for another upload of the same song and play that. */
+    val rescueUnplayable = MutableStateFlow(true)
+
+    /** And write that stand-in back into the playlist it was played from, when it is the listener's own. */
+    val rescueUpdatesPlaylists = MutableStateFlow(true)
+
     /** Current lyric line on the lock screen, media notification and Now Bar. */
     val phoneLyrics = MutableStateFlow(true)
 
@@ -1264,6 +1270,8 @@ object AppSettings {
         lyricLeadMs.value = prefs.getInt(KEY_LYRIC_LEAD_MS, DEFAULT_LYRIC_LEAD_MS).coerceIn(0, MAX_LYRIC_LEAD_MS)
         originalQueueLogic.value = prefs.getBoolean(KEY_ORIGINAL_QUEUE_LOGIC, false)
         keepQueuedOnNewPlay.value = prefs.getBoolean(KEY_KEEP_QUEUED_ON_NEW_PLAY, true)
+        rescueUnplayable.value = prefs.getBoolean(KEY_RESCUE_UNPLAYABLE, true)
+        rescueUpdatesPlaylists.value = prefs.getBoolean(KEY_RESCUE_UPDATES_PLAYLISTS, true)
         phoneLyrics.value = prefs.getBoolean(KEY_PHONE_LYRICS, true)
         phoneLyricsOnTitle.value = prefs.getBoolean(KEY_PHONE_LYRICS_ON_TITLE, false)
         statusBarLyrics.value = prefs.getBoolean(KEY_STATUS_BAR_LYRICS, true)
@@ -1924,6 +1932,16 @@ object AppSettings {
     fun setKeepQueuedOnNewPlay(value: Boolean) {
         keepQueuedOnNewPlay.value = value
         prefs.edit().putBoolean(KEY_KEEP_QUEUED_ON_NEW_PLAY, value).apply()
+    }
+
+    fun setRescueUnplayable(value: Boolean) {
+        rescueUnplayable.value = value
+        prefs.edit().putBoolean(KEY_RESCUE_UNPLAYABLE, value).apply()
+    }
+
+    fun setRescueUpdatesPlaylists(value: Boolean) {
+        rescueUpdatesPlaylists.value = value
+        prefs.edit().putBoolean(KEY_RESCUE_UPDATES_PLAYLISTS, value).apply()
     }
 
     fun setLyricsToTraditional(value: Boolean) {
@@ -2758,6 +2776,8 @@ object AppSettings {
     const val MAX_LYRIC_LEAD_MS = 1500
     private const val KEY_ORIGINAL_QUEUE_LOGIC = "original_queue_logic"
     private const val KEY_KEEP_QUEUED_ON_NEW_PLAY = "keep_queued_on_new_play"
+    private const val KEY_RESCUE_UNPLAYABLE = "rescue_unplayable"
+    private const val KEY_RESCUE_UPDATES_PLAYLISTS = "rescue_updates_playlists"
     private const val KEY_PHONE_LYRICS = "phone_lyrics"
     private const val KEY_PHONE_LYRICS_ON_TITLE = "phone_lyrics_on_title"
     private const val KEY_STATUS_BAR_LYRICS = "status_bar_lyrics"

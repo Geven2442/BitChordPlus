@@ -1592,4 +1592,10 @@
     <string name="car_translation_only_subtitle">On Android Auto, show the lyric line as its translation alone. Turns translation on by itself.</string>
     <string name="car_auto_lyrics_on_title">Turn it on when connecting to the car</string>
     <string name="car_auto_lyrics_on_title_subtitle">On Android Auto, put the lyric on the title line each time the phone connects. Turn off to keep your own choice.</string>
+    <string name="rescue_unplayable">Replace unplayable songs automatically</string>
+    <string name="rescue_unplayable_subtitle">When a song is no longer available (removed or region-locked), find another upload of the same song by the same artist and play it. Covers, DJ, instrumental and live versions are never used</string>
+    <string name="rescue_updates_playlists">Update my playlists too</string>
+    <string name="rescue_updates_playlists_subtitle">Also put the working version into the playlist the song was played from, if the playlist is yours</string>
+    <string name="rescue_toast">“%1$s” isn\'t available, playing another upload instead</string>
+    <string name="rescue_toast_playlist">“%1$s” isn\'t available, replaced it with a working upload in your playlist</string>
 </resources>

@@ -1395,6 +1395,23 @@ object AudioCache {
      * is left alone, and a different one replaces it outright, since on a run
      * of skips only wherever the listener actually lands is worth chasing.
      */
+    /**
+     * Told the id of a queued track YouTube has refused for good, found while
+     * warming the queue — see [UnplayableRescue]. Set by the playback service.
+     */
+    @Volatile
+    var onUnplayableAhead: ((String) -> Unit)? = null
+
+    private fun isGone(error: Throwable): Boolean {
+        var cause: Throwable? = error
+        var depth = 0
+        while (cause != null && depth++ < 8) {
+            if (cause is StreamResolver.PermanentlyUnplayableException) return true
+            cause = cause.cause?.takeIf { it !== cause }
+        }
+        return false
+    }
+
     fun prefetchQueue(upcoming: List<Upcoming>) {
         val mediaIds = upcoming.map { it.mediaId }
         if (mediaIds == pendingQueue) return
@@ -1488,14 +1505,21 @@ object AudioCache {
                 }
                 launch {
                     delay(PREFETCH_DELAY_MS)
-                    for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).let { if (cacheBytes) it.drop(1) else it }) {
+                    // The next track is asked about even when its bytes are
+                    // being fetched above: the two share one resolve, and this
+                    // is the side that reports a dead id back to the service in
+                    // time to put something playable in its place.
+                    for (id in videoIds.take(QUEUE_LOOKAHEAD + 1)) {
                         // A track already pinned to another source has no use
                         // for a YouTube URL: nothing will ask for one, and
                         // minting it spends a client walk to fill a cache entry
                         // that is never read.
                         if (id == next && warmed != null) continue
                         runCatching { StreamResolver.resolve(id) }
-                            .onFailure { TrackLog.d(TAG, "queue warm-up skipped $id: ${it.message}", about = id) }
+                            .onFailure {
+                                TrackLog.d(TAG, "queue warm-up skipped $id: ${it.message}", about = id)
+                                if (isGone(it)) onUnplayableAhead?.invoke(id)
+                            }
                         delay(QUEUE_RESOLVE_STAGGER_MS)
                     }
                 }

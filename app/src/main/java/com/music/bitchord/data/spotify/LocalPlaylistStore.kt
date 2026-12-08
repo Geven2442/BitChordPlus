@@ -104,6 +104,31 @@ object LocalPlaylistStore {
         persist(updated)
     }
 
+    /**
+     * Swaps the first row holding [oldVideoId] for [replacement], in place, in
+     * the playlist [id] names. Used when a track's id has stopped playing and
+     * another upload of the same song stands in for it.
+     */
+    fun replaceSong(id: String, oldVideoId: String, replacement: Song): Boolean {
+        val target = getPlaylist(id) ?: return false
+        val index = target.songs.indexOfFirst { it.videoId == oldVideoId }
+        if (index < 0) return false
+        val fresh = replacement.copy(
+            queueEntryId = null,
+            setVideoId = null,
+            playbackSource = null,
+            playbackSourceType = null,
+            playbackSourceId = null,
+        )
+        val updated = _playlists.value.map { playlist ->
+            if (playlist.id != target.id) playlist
+            else playlist.copy(songs = playlist.songs.mapIndexed { i, s -> if (i == index) fresh else s })
+        }
+        _playlists.value = updated
+        persist(updated)
+        return true
+    }
+
     fun getPlaylist(id: String): LocalPlaylist? {
         val cleanId = id.removePrefix("local:playlist:").removePrefix("VL")
         return _playlists.value.firstOrNull { it.id == cleanId || it.id == id || it.browseId == id }
