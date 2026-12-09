@@ -25,9 +25,9 @@ check_apk() { # <apk> <package>
 }
 check_apk "$apk" com.geven.bitchordplus
 [ -n "$tvapk" ] && check_apk "$tvapk" com.geven.bitchordplus.tv
-# A tag is published once: replacing files under it would leave anyone who
+# A tag is published once (ALLOW_EXISTING_TAG=1 only to fix notes, same APKs): replacing files under it would leave anyone who
 # already installed the old file without the fix.
-if gh release view "$tag" -R Geven2442/BitChordPlus >/dev/null 2>&1; then
+if [ -z "${ALLOW_EXISTING_TAG:-}" ] && gh release view "$tag" -R Geven2442/BitChordPlus >/dev/null 2>&1; then
   echo "Release $tag already exists; bump the version instead" >&2; exit 1
 fi
 # The release points at the commit the APK was built from, which must be on GitHub.
