@@ -2135,7 +2135,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchLibrary(identity: String?) {
-        val next = YtMusicRepository.library().fold(
+        // What has arrived so far goes up as each feed finishes; the complete
+        // page replaces it below.
+        val next = YtMusicRepository.library { partial ->
+            if (identity == listenerKey()) _library.value = UiState.Success(partial)
+        }.fold(
             onSuccess = { page ->
                 // Liked Music is published with just its first page on the tab;
                 // the rest of the collection is synced into LikeState here, in
@@ -2970,10 +2974,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (thumbnailUrl == null) artwork = record?.thumbnailUrl ?: group?.thumbnailUrl
                 if (subtitle.isBlank()) credit = (record?.subtitle ?: group?.subtitle)?.ifBlank { null }
             }
+            // An artist's full page reads their whole catalogue — every song and
+            // every shelf, page after page, and a search on top — before it
+            // answers. It starts at once, and the artist's own landing page (one
+            // request) goes up first so the page is not a spinner until then.
+            val fullArtist = if (local == null && resolved == BrowseType.ARTIST) {
+                async { YtMusicRepository.artistPage(browseId) }
+            } else {
+                null
+            }
+            var landed = false
+            if (fullArtist != null) {
+                YtMusicRepository.artistLanding(browseId).getOrNull()
+                    ?.takeIf { it.songs.isNotEmpty() }
+                    ?.let { page ->
+                        landed = true
+                        _detailStack.value = _detailStack.value.map {
+                            if (it.browseId == browseId && it.songs is UiState.Loading) {
+                                it.copy(
+                                    songs = UiState.Success(page.songs.withArtwork(thumbnailUrl ?: page.thumbnailUrl)),
+                                    sections = page.sections,
+                                    thumbnailUrl = page.thumbnailUrl ?: it.thumbnailUrl,
+                                    title = page.name ?: it.title,
+                                    description = page.description,
+                                    subscriberCountText = page.subscriberCountText,
+                                    monthlyListenerCount = page.monthlyListenerCount,
+                                    subscription = page.subscription,
+                                )
+                            } else {
+                                it
+                            }
+                        }
+                    }
+            }
             val state = when {
                 local != null -> local
-                resolved == BrowseType.ARTIST -> {
-                    YtMusicRepository.artistPage(browseId).fold(
+                fullArtist != null -> {
+                    fullArtist.await().fold(
                         onSuccess = { page ->
                             sections = page.sections
                             artwork = page.thumbnailUrl
@@ -3038,7 +3075,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // failed or empty fetch leaves the downloaded tracks up.
             _detailStack.value = _detailStack.value.map {
                 if (it.browseId == browseId &&
-                    (it.songs is UiState.Loading || (onDevice.isNotEmpty() && state is UiState.Success))
+                    (it.songs is UiState.Loading || ((onDevice.isNotEmpty() || landed) && state is UiState.Success))
                 ) {
                     it.copy(
                         songs = state,

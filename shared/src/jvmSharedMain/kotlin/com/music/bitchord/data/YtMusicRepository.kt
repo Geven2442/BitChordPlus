@@ -584,20 +584,67 @@ object YtMusicRepository {
      * parallel and a feed that fails or is simply empty (a fresh account has
      * no saved albums) is dropped rather than failing the whole page.
      */
-    suspend fun library(): Result<LibraryPage> = call("library") {
+    suspend fun library(onPartial: ((LibraryPage) -> Unit)? = null): Result<LibraryPage> = call("library") {
         coroutineScope {
+            // The feeds are read side by side, each one page after page, and the
+            // slowest used to hold the whole tab on a spinner. [onPartial] is
+            // handed what has arrived so far each time a feed finishes — Liked
+            // Music first, the saved collections as they land — and the page
+            // returned at the end is the complete one.
+            val lock = Any()
+            var likedDone = false
+            var likedFirst: SongPage? = null
+            var addedSongs: List<Song>? = null
+            val shelfResults = arrayOfNulls<HomeShelf>(LIBRARY_FEEDS.size)
+
+            // Thumbs-up'd tracks are also in the library feed; only what the
+            // "Liked Music" list doesn't already cover is worth a second section.
+            fun partial(): LibraryPage {
+                val likedSongs = likedFirst?.songs.orEmpty()
+                val likedIds = likedSongs.mapTo(HashSet()) { it.videoId }
+                return LibraryPage(
+                    likedSongs = likedSongs,
+                    librarySongs = if (likedDone) addedSongs.orEmpty().filterNot { it.videoId in likedIds } else emptyList(),
+                    shelves = shelfResults.filterNotNull().filter { it.items.isNotEmpty() },
+                )
+            }
+            fun publish() {
+                if (onPartial == null) return
+                synchronized(lock) {
+                    val page = partial()
+                    if (!page.isEmpty) onPartial(page)
+                }
+            }
+
             // Liked Music is read one page at a time. The first page is what
             // the Library tab needs to fill and is published straight away;
             // the rest of the collection is synced into LikeState in the
             // background, so a liked track past the first page still reads as
             // liked without holding this page open behind the whole list —
             // see [syncLikedMusic] and MainViewModel's fetchLibrary.
-            val liked = async { browseSongs(LIKED_MUSIC).getOrNull() }
-            val added = async { runCatching { songsPaged(LIBRARY_SONGS) }.getOrDefault(emptyList()) }
+            val liked = async {
+                val page = browseSongs(LIKED_MUSIC).getOrNull()
+                LikeState.seedLiked(page?.songs.orEmpty().mapTo(HashSet()) { it.videoId })
+                synchronized(lock) {
+                    likedFirst = page
+                    likedDone = true
+                }
+                publish()
+                page
+            }
+            val added = async {
+                val songs = runCatching { songsPaged(LIBRARY_SONGS) }.getOrDefault(emptyList())
+                synchronized(lock) { addedSongs = songs }
+                publish()
+                songs
+            }
             val shelves = LIBRARY_FEEDS
-                .map { (title, browseId) ->
+                .mapIndexed { index, (title, browseId) ->
                     async {
-                        HomeShelf(title, runCatching { libraryItemsPaged(browseId) }.getOrDefault(emptyList()))
+                        val shelf = HomeShelf(title, runCatching { libraryItemsPaged(browseId) }.getOrDefault(emptyList()))
+                        synchronized(lock) { shelfResults[index] = shelf }
+                        publish()
+                        shelf
                     }
                 }
                 .awaitAll()
@@ -609,9 +656,6 @@ object YtMusicRepository {
             LikeState.seedLiked(likedIds)
             LibraryPage(
                 likedSongs = likedSongs,
-                // Thumbs-up'd tracks are also in the library feed; only what
-                // the "Liked Music" list doesn't already cover is worth a
-                // second section.
                 librarySongs = added.await().filterNot { it.videoId in likedIds },
                 shelves = shelves,
                 likedContinuation = likedPage?.continuation,
