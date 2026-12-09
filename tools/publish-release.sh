@@ -15,7 +15,7 @@ sdk=$(grep -s sdk.dir local.properties | cut -d= -f2 || true)
 bt=$(ls -d "${sdk:-$ANDROID_HOME}"/build-tools/* 2>/dev/null | tail -1 || true)
 check_apk() { # <apk> <package>
   [ -n "$bt" ] || { echo "build-tools not found; cannot verify $1" >&2; exit 1; }
-  badge=$("$bt/aapt2" dump badging "$1" 2>/dev/null | head -1)
+  badge=$("$bt/aapt2" dump badging "$1" 2>/dev/null | awk 'NR==1')
   echo "$badge" | grep -q "name='$2'" || { echo "$1: package is not $2" >&2; exit 1; }
   echo "$badge" | grep -q "versionName='${tag#v}'" || { echo "$1: versionName does not match tag $tag ($badge)" >&2; exit 1; }
   certs=$("$bt/apksigner" verify --print-certs "$1" 2>&1) || { echo "$1 is not signed" >&2; exit 1; }
