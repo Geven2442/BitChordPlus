@@ -88,7 +88,13 @@ object LrcLib {
      * otherwise the line would blink out between two sung phrases. A stamp
      * with nothing after it closes the final line, so it always survives.
      */
+    private val OFFSET_TAG = Regex("""(?im)^\s*\[offset:\s*([+-]?\d+)\s*]""")
+
     fun parseLrc(lrc: String): List<LyricLine> {
+        // `[offset:+500]` moves every line 500 ms earlier (negative: later).
+        // KuGou's files carry it often; ignored, a whole song's lyrics ran
+        // late or early by that much.
+        val offsetMs = OFFSET_TAG.find(lrc)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val all = lrc.lineSequence().flatMap { line ->
             // `[00:12.00][00:45.00]Chorus` is one line sung at each stamp: the
             // compressed form many LRC files use for a repeated chorus.
@@ -111,7 +117,8 @@ object LrcLib {
                     else -> 0L
                 }
                 LyricLine(
-                    timeMs = minutes.toLong() * 60_000 + seconds.toLong() * 1_000 + fractionMs,
+                    timeMs = (minutes.toLong() * 60_000 + seconds.toLong() * 1_000 + fractionMs - offsetMs)
+                        .coerceAtLeast(0L),
                     // Stripped rather than rebuilt from the runs below: the spacing
                     // and punctuation between two words belong to the line, and
                     // re-joining the words with single spaces would quietly rewrite

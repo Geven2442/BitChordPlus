@@ -5524,8 +5524,14 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** The last rescue message, so a newer one replaces it instead of queueing behind it. */
+    private var lastToast: Toast? = null
+
     private fun toast(text: String) {
-        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+        // Toasts queue: a "looking for another upload" about the previous
+        // track used to linger over the next one. Only the newest stays.
+        lastToast?.cancel()
+        lastToast = Toast.makeText(this, text, Toast.LENGTH_SHORT).also { it.show() }
     }
 
     /**

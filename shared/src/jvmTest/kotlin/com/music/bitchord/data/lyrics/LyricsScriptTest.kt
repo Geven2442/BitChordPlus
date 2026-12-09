@@ -46,4 +46,11 @@ class LyricsScriptTest {
         assertEquals("我們說愛", out[0].text)
         assertEquals(listOf("我們", "說愛"), out[0].words.map { it.text })
     }
+
+    @Test
+    fun liBecomesLiExceptInFixedWords() {
+        assertEquals("本職裡", LyricsScript.fixLi("本职里".replace("职", "職")))
+        assertEquals("心裡 這裡 夜裡", LyricsScript.fixLi("心里 这里 夜里".replace("这", "這")))
+        assertEquals("公里 千里 故里 里程 3里", LyricsScript.fixLi("公里 千里 故里 里程 3里"))
+    }
 }

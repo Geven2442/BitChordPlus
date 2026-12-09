@@ -49,4 +49,12 @@ class UnplayableRescueScoreTest {
     fun `no artist to hold the candidate to means no stand-in`() {
         assertNull(UnplayableRescue.score(song("d", "Some Song", ""), song("e", "Some Song", "Artist"), strictArtist = false))
     }
+
+    @Test
+    fun `a duet credited with a connecting word matches either singer`() {
+        val duet = song("gone", "夏天的风", "XMASwu(吴骜) 和 yihuik苡慧", length = "3:28")
+        assertNotNull(UnplayableRescue.score(duet, song("a", "夏天的风", "XMASwu", length = "3:28"), strictArtist = true))
+        assertNotNull(UnplayableRescue.score(duet, song("b", "夏天的风", "yihuik苡慧", length = "3:28"), strictArtist = true))
+        assertNull(UnplayableRescue.score(duet, song("c", "夏天的风", "別人", length = "3:28"), strictArtist = true))
+    }
 }

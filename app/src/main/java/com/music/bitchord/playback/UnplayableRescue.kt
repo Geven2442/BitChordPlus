@@ -106,9 +106,19 @@ object UnplayableRescue {
         if (title.isBlank()) return null
         val query = if (artist.isBlank()) title else "$title $artist"
         TrackLog.i(TAG, "$id is gone; looking for another upload of \"$query\"", about = id)
+        // "A(別名) 和 B": the whole string rarely searches well, so also try the
+        // title with just the first credited artist, brackets dropped.
+        val firstArtist = BRACKETS.replace(artist, " ")
+            .split(" 和 ", " 與 ", " 与 ", " & ", "、", ",", "，", "/")
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() }
+        val queries = listOfNotNull(
+            query,
+            firstArtist?.takeIf { it.isNotBlank() }?.let { "$title $it" }?.takeIf { it != query },
+        )
 
-        for (filter in listOf(SearchFilter.SONGS, SearchFilter.VIDEOS)) {
-            val rows = YtMusicRepository.search(query, filter).getOrThrow()
+        for (filter in listOf(SearchFilter.SONGS, SearchFilter.VIDEOS)) for (q in queries) {
+            val rows = YtMusicRepository.search(q, filter).getOrThrow()
             val ranked = rows.mapNotNull { row ->
                 when (row) {
                     is SearchResult.TopTrack -> row.song
@@ -218,9 +228,12 @@ object UnplayableRescue {
     private fun artistsOf(raw: String): List<String> =
         normalize(raw.substringBefore(" - Topic").substringBefore(" - topic"))
             .split(',', '，', '&', '、', '/', '＆', '·')
-            .flatMap { it.split(" x ", " feat. ", " feat ", " ft. ") }
+            .flatMap { it.split(" x ", " feat. ", " feat ", " ft. ", " 和 ", " 與 ", " 与 ") }
+            // "xmaswu(吴骜)" is credited as "xmaswu" on some uploads: accept both.
+            .flatMap { part -> listOf(part, BRACKETS.replace(part, " ")) }
             .map { part -> part.filter { it.isLetterOrDigit() } }
             .filter { it.isNotEmpty() }
+            .distinct()
 
     private val BRACKETS = Regex("[(（\\[【『《][^)）\\]】』》]*[)）\\]】』》]")
 
