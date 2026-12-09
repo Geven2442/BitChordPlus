@@ -4406,8 +4406,11 @@ class PlaybackService : MediaLibraryService() {
             alreadyAudible = true,
         )
         // A blended advance never reaches the listener-driven prune above: do
-        // it here so consumed USER_QUEUE rows cannot be replayed by repeat-all.
-        QueueCoordinator.consumePlayedUserQueue(incoming)
+        // it here, by the same rule, so consumed USER_QUEUE rows cannot be
+        // replayed by repeat-all — and so, unless the original logic is on, they
+        // stay in the queue as history instead of vanishing.
+        if (AppSettings.originalQueueLogic.value) QueueCoordinator.consumePlayedUserQueue(incoming)
+        else QueueCoordinator.keepPlayedUserQueueAsHistory(incoming)
 
         // A crossfade starts the incoming item on the player that was idle, so
         // it never delivers onMediaItemTransition to playbackListener. Keep
