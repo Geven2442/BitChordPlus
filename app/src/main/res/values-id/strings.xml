@@ -1037,7 +1037,6 @@
 
 
     <string name="auto_quick_picks">Quick picks</string>
-    <string name="auto_for_you">For you</string>
 
     <string name="auto_recents">Recent</string>
 
@@ -1531,58 +1530,6 @@
     <string name="drive_backup_row_subtitle">Cadangkan dan sinkronkan Replay di semua perangkat Anda</string>
     <string name="drive_over_cellular">Sinkronkan lewat data seluler</string>
     <string name="drive_over_cellular_subtitle">Jika nonaktif, sinkronisasi otomatis menunggu Wi-Fi</string>
-    <string name="status_bar_lyrics">Status bar lyrics</string>
-    <string name="status_bar_lyrics_subtitle">Posts a separate Live Update with the current line in the status bar and Now Bar. The Now Bar / status bar chip may also show the media notification lyric, so turn both off to hide it completely</string>
-    <string name="car_lyrics">Lyrics on Android Auto</string>
-    <string name="car_lyrics_subtitle">Show the current line on the car screen while connected to a car</string>
-    <string name="phone_lyrics">Lyrics on lock screen &amp; notification</string>
-    <string name="phone_lyrics_subtitle">Shows the current line in the media notification and lock screen. Samsung’s Now Bar and status bar chip reuse this lyric, so turn this off to stop them showing it</string>
-    <string name="phone_lyrics_on_title">Lyric on the title line</string>
-    <string name="lyrics_on_title_subtitle">First line is the lyric, second line is \"title · artist\"</string>
-    <string name="lyrics_after_title_subtitle">First line is \"title · artist\", second line is the lyric</string>
-    <string name="car_lyrics_on_title">Lyric on the title line</string>
-    <string name="update_channel_name">App updates</string>
-    <string name="update_notification_title">BitChord+ update available</string>
-    <string name="update_notification_text">Version %1$s is ready. Tap to update.</string>
-    <string name="original_queue_logic">Original BitChord queue logic</string>
-    <string name="original_queue_logic_subtitle">Songs played from "Play next" are removed from the queue like the original BitChord; off keeps them as history (YouTube Music style)</string>
-    <string name="keep_queued_on_new_play">Keep queued songs when starting new playback</string>
-    <string name="keep_queued_on_new_play_subtitle">On: songs added with "Play next" that haven\'t played stay at the front when you start another playlist or album. Off: they are cleared</string>
-    <string name="car_lyrics_translation">Translation in car lyrics</string>
-    <string name="car_lyrics_translation_subtitle">The car lyric line shows "original ／ translation", in the lyrics translation language (needs internet)</string>
-    <string name="phone_lyrics_newline">Lyric on its own line (experimental)</string>
-    <string name="phone_lyrics_newline_subtitle">Title and artist on one line, the lyric on the next; for styles like the Now Bar that merge them into one line. May look different per phone</string>
-    <string name="show_less">Show less</string>
-    <string name="all_songs">All songs</string>
-    <string name="lyrics_when_screen_off">Update lyrics with screen off</string>
-    <string name="lyrics_when_screen_off_subtitle">Keep the lock screen and notification lyric moving while the screen is off or on Always On Display. Uses a little more battery</string>
-    <string name="lyric_lead">Lyric lead</string>
-    <string name="lyric_lead_subtitle">Raise it if the notification / lock-screen lyric shows up after the singing; lower it if it runs ahead. Default 350 ms.</string>
-    <string name="settings_lyrics">Lyrics</string>
-    <string name="voice_control">Voice control</string>
-    <string name="voice_control_subtitle">Add the Voice control tile to Quick Settings, tap it, then say next, previous, pause or volume 50. Needs the microphone permission.</string>
-    <string name="voice_continuous">Always listening</string>
-    <string name="voice_continuous_subtitle">Keeps listening with the screen off. Only a whole command such as next or louder is acted on, so song lyrics do not trigger it. Uses more battery, and a notification shows while it listens. After the system closes the app, open it again to resume.</string>
-    <string name="voice_notification_title">BitChord+ voice control</string>
-    <string name="voice_notification_text">Listening: say next, pause or volume 50</string>
-    <string name="voice_notification_stop">Stop</string>
-    <string name="voice_tile_label">Voice control</string>
-    <string name="voice_listening">Listening…</string>
-    <string name="voice_not_enabled">Turn on Voice control in Settings first</string>
-    <string name="voice_no_permission">Microphone permission needed</string>
-    <string name="voice_not_understood">Command not understood</string>
-    <string name="voice_not_available">No speech recognition available on this phone</string>
-    <string name="phone_lyrics_translation">Translated lyrics in status bar and lock screen</string>
-    <string name="phone_lyrics_translation_subtitle">The status bar, lock screen and notification show the translated line in the lyrics translation language, the original until it arrives (needs internet)</string>
-    <string name="video_quality_wifi">Video quality on Wi-Fi</string>
-    <string name="video_quality_cellular">Video quality on mobile data</string>
-    <string name="video_quality_mode_auto">Auto (recommended)</string>
-    <string name="video_quality_mode_auto_detail">Follows your network speed and goes up to 1440p or 4K when it is fast</string>
-    <string name="video_quality_mode_high">Higher quality</string>
-    <string name="video_quality_mode_high_detail">Always the tallest picture the video has; uses more data</string>
-    <string name="video_quality_mode_saver">Data saver</string>
-    <string name="video_quality_mode_saver_detail">Lower quality (360p)</string>
-    <string name="video_quality_footer">The default picture quality for music videos, by the kind of connection in use. A video without 1440p or 4K plays at the best it has. A quality picked on the video itself wins.</string>
     <string name="automix_art_transition">Transisi sampul</string>
     <string name="automix_art_transition_subtitle">Memadukan sampul antarlagu dengan mulus selama AutoMix.</string>
     <string name="automix_mini_art_transition">Transisi sampul di pemutar mini</string>
@@ -1643,10 +1590,4 @@
     <string name="replay_year_summary_minutes">Menit didengarkan</string>
     <string name="replay_year_mute">Bisukan cerita</string>
     <string name="replay_year_unmute">Bunyikan cerita</string>
-    <string name="rescue_unplayable">Replace unplayable songs automatically</string>
-    <string name="rescue_unplayable_subtitle">When a song is no longer available (removed or region-locked), find another upload of the same song by the same artist and play it. Covers, DJ, instrumental and live versions are never used</string>
-    <string name="rescue_updates_playlists">Update my playlists too</string>
-    <string name="rescue_updates_playlists_subtitle">Also put the working version into the playlist the song was played from, if the playlist is yours</string>
-    <string name="rescue_toast">“%1$s” isn\'t available, playing another upload instead</string>
-    <string name="rescue_toast_playlist">“%1$s” isn\'t available, replaced it with a working upload in your playlist</string>
 </resources>

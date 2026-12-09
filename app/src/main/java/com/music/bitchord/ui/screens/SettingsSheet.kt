@@ -2530,7 +2530,7 @@ fun SettingsScreen(
             onDismissRequest = { diagnosticReport = null },
             title = { Text("診斷結果") },
             text = { Text(report, modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = { diagnosticReport = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = { diagnosticReport = null }) { Text(stringResource(R.string.close)) } },
         )
     }
 

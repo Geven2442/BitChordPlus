@@ -27,7 +27,7 @@ object LastPlayed {
     internal fun window(size: Int, index: Int): IntRange {
         if (size <= 0) return IntRange.EMPTY
         val safeIndex = index.coerceIn(0, size - 1)
-        val start = (safeIndex - MAX_QUEUE_HISTORY).coerceAtLeast(0)
+        val start = (safeIndex - KEEP_BEHIND).coerceAtLeast(0)
         return start until (safeIndex + 1 + KEEP_AHEAD).coerceAtMost(size)
     }
 
@@ -202,6 +202,15 @@ object LastPlayed {
     }
 
     private const val KEEP_AHEAD = 50
+
+    /**
+     * History kept in the restart snapshot and handed to Android Auto. The
+     * live queue keeps [MAX_QUEUE_HISTORY] (200 in this fork) on screen, but
+     * serialising all of it on every queue edit — and sending all of it to a
+     * head unit, which upstream capped at 76 rows on purpose — tripled the
+     * work for rows a restart never shows.
+     */
+    private const val KEEP_BEHIND = 25
     private const val PREFS_NAME = "bitchord_last_played"
     private const val KEY_QUEUE = "queue"
     private const val KEY_INDEX = "index"

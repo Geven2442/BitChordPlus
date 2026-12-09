@@ -2430,7 +2430,14 @@ class PlaybackService : MediaLibraryService() {
                 .setDisplayName(getString(R.string.car_translation_only))
                 .build()
         }
-        return notificationButtons() + listOfNotNull(station, revert, swapLines, translationOnly)
+        // Order is priority: Android Auto shows only the first few custom
+        // actions beside the transport controls and folds the rest away. The
+        // globe used to come last, behind Favorite, Shuffle and the per-track
+        // Radio and Revert — so it showed on tracks without those and vanished
+        // on tracks with them. It goes first now; the per-track buttons, which
+        // come and go, go last so they never push a fixed one out of place.
+        val (favorite, shuffle) = notificationButtons().let { it.firstOrNull { b -> b.sessionCommand == favoriteCommand } to it.firstOrNull { b -> b.sessionCommand == shuffleCommand } }
+        return listOfNotNull(translationOnly, favorite, shuffle, swapLines, station, revert)
     }
 
     /** Android Auto / Automotive controllers currently connected to the session. */
@@ -3425,6 +3432,22 @@ class PlaybackService : MediaLibraryService() {
      * line with the album or playlist. It carries no canonical index: shuffle
      * keeps such rows where they are rather than placing them by source order.
      */
+    /**
+     * Tells controllers that [item]'s row changed tier in place, which no
+     * timeline event carries.
+     */
+    private fun announceTierChange(item: MediaItem, tier: QueueTier) {
+        val entryId = item.queueEntryId ?: return
+        val session = mediaSession ?: return
+        val extras = Bundle(session.sessionExtras)
+        val revision = extras.getLong(EXTRA_QUEUE_REFRESH_REVISION, 0L) + 1L
+        extras.putLong(EXTRA_QUEUE_REFRESH_REVISION, revision)
+        extras.putString(EXTRA_QUEUE_REFRESH_ENTRY_ID, entryId)
+        extras.putString(EXTRA_QUEUE_REFRESH_MEDIA_ID, item.mediaId)
+        extras.putString(EXTRA_QUEUE_REFRESH_TIER, tier.name)
+        session.setSessionExtras(extras)
+    }
+
     private suspend fun moveQueueEntryToContext(args: Bundle): Boolean {
         val state = ListenTogether.state.value
         if (state.controlsLocked || state.inParty) return false
@@ -3470,6 +3493,11 @@ class PlaybackService : MediaLibraryService() {
         // Removing the row first shifts everything after it up by one.
         val dest = insertBefore - 1
         if (dest != from) activePlayer.moveMediaItem(from, dest)
+        // Dropped just above the first context row, the row keeps its index and
+        // only its tier changes — no timeline event the UI would redraw for, so
+        // it sprang back above the divider while the service already counted
+        // it as context. Tell the UI explicitly, as the opposite move does.
+        else announceTierChange(item, QueueTier.CONTEXT)
         partySync?.onLocalIntent()
         player?.let(::saveQueueSnapshotImmediately)
         return true
@@ -3541,20 +3569,7 @@ class PlaybackService : MediaLibraryService() {
         // resolveMediaItems: retain canonical metadata, URI, and occurrence identity.
         activePlayer.replaceMediaItem(from, QueueShuffle.withQueueMetadata(item, newTier = QueueTier.USER_QUEUE))
         if (from != target) activePlayer.moveMediaItem(from, target)
-        if (from == target) {
-            val entryId = item.queueEntryId
-            if (entryId != null) {
-                mediaSession?.let { session ->
-                    val extras = Bundle(session.sessionExtras)
-                    val revision = extras.getLong(EXTRA_QUEUE_REFRESH_REVISION, 0L) + 1L
-                    extras.putLong(EXTRA_QUEUE_REFRESH_REVISION, revision)
-                    extras.putString(EXTRA_QUEUE_REFRESH_ENTRY_ID, entryId)
-                    extras.putString(EXTRA_QUEUE_REFRESH_MEDIA_ID, item.mediaId)
-                    extras.putString(EXTRA_QUEUE_REFRESH_TIER, QueueTier.USER_QUEUE.name)
-                    session.setSessionExtras(extras)
-                }
-            }
-        }
+        if (from == target) announceTierChange(item, QueueTier.USER_QUEUE)
         // Retiering the first context row can leave its index unchanged; that
         // still counts as an explicit queue edit for a listening party.
         partySync?.onLocalIntent()
@@ -5023,7 +5038,10 @@ class PlaybackService : MediaLibraryService() {
                 // The id is dead, not the song. Another upload of the same
                 // recording is usually one search away — see [UnplayableRescue] —
                 // and playing it is a better answer than moving on.
-                if (verdict != null && rescueCurrent(item)) return@launch
+                // Only a track that is gone — not one held back by age, Premium
+                // or a client problem — is worth standing another upload in for.
+                if (verdict == StreamResolver.UNAVAILABLE_REASON && rescueCurrent(item)) return@launch
+                if (verdict == StreamResolver.UNAVAILABLE_REASON) announceRescueMiss(item)
                 // A track nobody can play must not leave the player parked in
                 // IDLE on it. Nothing else in this service calls prepare() again,
                 // so before this the queue simply stopped: the notification kept
@@ -5366,7 +5384,9 @@ class PlaybackService : MediaLibraryService() {
     /** Whether [item] is a YouTube track a search could find another upload of. */
     private fun isRescuable(item: MediaItem): Boolean {
         if (!AppSettings.rescueUnplayable.value) return false
-        if (ListenTogether.state.value.controlsLocked) return false
+        // In a party the room's track is the source of truth: a local swap is
+        // pulled straight back by the sync, round and round.
+        if (ListenTogether.state.value.inParty) return false
         val id = item.mediaId
         if (SourceRegistry.parseTrackKey(id) != null) return false
         if (id.startsWith("content://") || id.startsWith("file://")) return false
@@ -5409,6 +5429,9 @@ class PlaybackService : MediaLibraryService() {
         if (!isRescuable(item)) return false
         val mediaId = item.mediaId
         val original = item.toSong()
+        if (!UnplayableRescue.isSettled(mediaId)) {
+            withContext(Dispatchers.Main) { toast(getString(R.string.rescue_searching, original.title)) }
+        }
         val replacement = withContext(Dispatchers.IO) { UnplayableRescue.replacementFor(original) } ?: return false
         val swapped = withContext(Dispatchers.Main) {
             val live = this@PlaybackService.player ?: return@withContext false
@@ -5484,8 +5507,25 @@ class PlaybackService : MediaLibraryService() {
                 if (changed) R.string.rescue_toast_playlist else R.string.rescue_toast,
                 original.title,
             )
-            Toast.makeText(this@PlaybackService, text, Toast.LENGTH_SHORT).show()
+            toast(text)
         }
+    }
+
+    /** Ids already told about, so a dead track met twice is announced once. */
+    private val announcedMisses = mutableSetOf<String>()
+
+    /** Says why a gone track is being skipped, once per track per session. */
+    private fun announceRescueMiss(item: MediaItem) {
+        val id = item.mediaId
+        val title = item.mediaMetadata.title?.toString().orEmpty()
+        scope.launch {
+            if (!announcedMisses.add(id) || title.isBlank()) return@launch
+            toast(getString(R.string.rescue_not_found, title))
+        }
+    }
+
+    private fun toast(text: String) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -9168,8 +9208,13 @@ class PlaybackService : MediaLibraryService() {
 
         val currentLyricLine = subtitleText.takeIf { it.startsWith("♪ ") }?.removePrefix("♪ ")?.trim()
         val playingNow = exoPlayer.isPlaying
-        statusBarLyrics.update(
-            if (AppSettings.statusBarLyrics.value && playingNow) currentLyricLine else null,
+        val statusLine = if (AppSettings.statusBarLyrics.value && playingNow) currentLyricLine else null
+        // Nobody reads a status bar with the screen off: posting a notification
+        // per lyric line there only spent battery on IPC. Clearing still goes
+        // through, and the line catches up on the next one after the screen
+        // comes back on.
+        if (statusLine == null || isScreenOn() || carConnected()) statusBarLyrics.update(
+            statusLine,
             currentSong.title,
             currentSong.artist,
         )

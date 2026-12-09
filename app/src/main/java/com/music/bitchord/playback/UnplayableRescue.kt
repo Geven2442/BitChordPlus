@@ -2,6 +2,7 @@ package com.music.bitchord.playback
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.innertube.StreamResolver
@@ -16,6 +17,7 @@ import com.music.bitchord.data.MonotonicClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.Normalizer
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
@@ -45,7 +47,13 @@ object UnplayableRescue {
     private const val MISS_TTL_MS = 10 * 60 * 1000L
 
     /** Candidates actually opened before giving up; each costs a resolve. */
-    private const val MAX_TRIED = 3
+    private const val MAX_TRIED = 2
+
+    /** The whole search, both filters and every resolve, within this. */
+    private const val OVERALL_TIMEOUT_MS = 8_000L
+
+    /** Whether an answer for [videoId] is already known, so no wait is coming. */
+    fun isSettled(videoId: String): Boolean = answers.containsKey(videoId)
 
     private class Answer(val song: Song?, val at: Long)
 
@@ -72,15 +80,21 @@ object UnplayableRescue {
                     return@withLock answer.song
                 }
             }
+            var failed = false
             val found = try {
-                search(original)
+                // A listener is staring at a stopped player: past this, moving
+                // on beats a perfect answer.
+                withTimeoutOrNull(OVERALL_TIMEOUT_MS) { search(original) }.also { if (it == null) failed = true }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 TrackLog.w(TAG, "search for a stand-in failed: ${e.message}", about = id)
+                failed = true
                 null
             }
-            answers[id] = Answer(found, MonotonicClock.nowMs())
+            // A search that timed out or never got an answer says nothing about
+            // whether a stand-in exists, so it is not remembered as "none".
+            if (found != null || !failed) answers[id] = Answer(found, MonotonicClock.nowMs())
             found
         }
     }
@@ -94,7 +108,7 @@ object UnplayableRescue {
         TrackLog.i(TAG, "$id is gone; looking for another upload of \"$query\"", about = id)
 
         for (filter in listOf(SearchFilter.SONGS, SearchFilter.VIDEOS)) {
-            val rows = YtMusicRepository.search(query, filter).getOrNull().orEmpty()
+            val rows = YtMusicRepository.search(query, filter).getOrThrow()
             val ranked = rows.mapNotNull { row ->
                 when (row) {
                     is SearchResult.TopTrack -> row.song
@@ -142,7 +156,7 @@ object UnplayableRescue {
         val candidateTitle = normalize(candidate.title)
 
         // A version the original did not ask for.
-        if (MARKERS.any { it in candidateTitle && it !in originalTitle }) return null
+        if (MARKERS.any { hasMarker(candidateTitle, it) && !hasMarker(originalTitle, it) }) return null
 
         val originalArtists = artistsOf(original.artist)
         val candidateArtists = artistsOf(candidate.artist)
@@ -171,7 +185,13 @@ object UnplayableRescue {
         val gap = if (originalMs > 0 && candidateMs > 0) abs(originalMs - candidateMs) else 0L
         if (originalMs > 0 && candidateMs > 0 && gap > maxOf(45_000L, originalMs * 3 / 10)) return null
 
+        // Songs carry exact catalogue lengths; a song that runs well off the
+        // original is a different edit, not the same record.
+        if (!candidate.isVideo && originalMs > 0 && candidateMs > 0 && gap > maxOf(20_000L, originalMs / 10)) return null
+
         var score = gap
+        // An unknown length proves nothing, so it never outranks a known match.
+        if (originalMs > 0 && candidateMs <= 0) score += 30_000L
         if (candidate.isVideo) score += 60_000L
         if (wanted != got) score += 20_000L
         return score
@@ -217,7 +237,8 @@ object UnplayableRescue {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) IcuHant.converter() else null
     }
 
-    private fun toTraditional(text: String): String {
+    /** Simplified → Traditional where the platform can (API 29+), else [text] as is. */
+    fun toTraditional(text: String): String {
         val convert = hansToHant ?: return text
         return runCatching { convert(text) }.getOrDefault(text)
     }
@@ -231,6 +252,25 @@ object UnplayableRescue {
         }.getOrNull()
     }
 
+    /**
+     * Whether [marker] occurs in [text] as a word of its own. Latin markers
+     * need word edges — "Oliver Tree" is not "live", "DJ Snake" credits are
+     * not a DJ edit when the artist matched — while CJK markers have no spaces
+     * to stand between and are matched as they are.
+     */
+    private fun hasMarker(text: String, marker: String): Boolean {
+        if (marker.any { it.code > 0x2E7F }) return marker in text
+        var from = 0
+        while (true) {
+            val at = text.indexOf(marker, from)
+            if (at < 0) return false
+            val before = text.getOrNull(at - 1)
+            val after = text.getOrNull(at + marker.length)
+            if ((before == null || !before.isLetterOrDigit()) && (after == null || !after.isLetterOrDigit())) return true
+            from = at + 1
+        }
+    }
+
     /** Version notes that make a different recording, in both scripts. */
     private val MARKERS: List<String> by lazy {
         listOf(
@@ -240,7 +280,10 @@ object UnplayableRescue {
             "nightcore", "8d", "0.8x", "0.9x", "1.1x", "1.2x", "1.25x", "1.5x", "纯音乐", "純音樂",
             "钢琴版", "鋼琴版", "吉他版", "片段", "副歌", "demo", "国粤", "國粵", "粤语版", "粵語版",
             "英文版", "日文版", "韩文版", "韓文版", "串烧", "串燒", "mashup", "medley", "reaction",
-            "教学", "教學", "舞蹈", "dance ver", "mv reaction",
+            "教学", "教學", "舞蹈", "dance ver", "mv reaction", "acoustic", "piano ver", "inst",
+            "japanese ver", "korean ver", "english ver", "chinese ver", "jpn ver", "eng ver",
+            "カバー", "ライブ", "커버", "라이브", "日語版", "日语版", "韓語版", "韩语版", "英語版", "英语版",
+            "cover by", "remastered live", "sped", "slowed + reverb", "tv size", "tv ver",
         ).map(::normalize).distinct()
     }
 
@@ -263,8 +306,10 @@ object UnplayableRescue {
                 LocalPlaylistStore.getPlaylist(sourceId) != null ->
                     LocalPlaylistStore.replaceSong(sourceId, original.videoId, replacement)
                 sourceId == YtMusicRepository.LIKED_MUSIC -> {
+                    // The new upload is liked so Liked Music plays it; the
+                    // original stays liked — un-liking is the listener's call.
                     YtMusicRepository.rate(replacement.videoId, LikeStatus.LIKE).getOrThrow()
-                    YtMusicRepository.rate(original.videoId, LikeStatus.INDIFFERENT).getOrThrow()
+                    LikeState.set(replacement.videoId, LikeStatus.LIKE)
                     true
                 }
                 sourceId.startsWith("VL") -> repairYouTubePlaylist(sourceId, original, replacement)
@@ -287,7 +332,12 @@ object UnplayableRescue {
     private suspend fun repairYouTubePlaylist(browseId: String, original: Song, replacement: Song): Boolean {
         if (YtMusicRepository.playlistOwned(browseId).getOrNull() != true) return false
         val before = YtMusicRepository.playlistEntries(browseId).getOrThrow()
-        val oldIndex = before.indexOfFirst { it.videoId == original.videoId }
+        // The row that was actually playing, when the queue kept its entry id;
+        // otherwise the first copy of that track.
+        val oldIndex = original.setVideoId
+            ?.let { set -> before.indexOfFirst { it.setVideoId == set } }
+            ?.takeIf { it >= 0 }
+            ?: before.indexOfFirst { it.videoId == original.videoId }
         if (oldIndex < 0) return false
         val oldEntry = before[oldIndex]
         val oldSet = oldEntry.setVideoId ?: return false

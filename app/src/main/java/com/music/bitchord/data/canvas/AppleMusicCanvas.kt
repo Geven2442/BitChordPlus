@@ -196,31 +196,35 @@ object AppleMusicCanvas {
 
         if (isCompilation(hitName) || isCompilation(hitAlbum)) return null
 
-        val wanted = splitArtists(artist)
-        val credited = splitArtists(hitArtist)
+        val wanted = splitCanvasArtists(artist)
+        val credited = splitCanvasArtists(hitArtist)
         if (wanted.isEmpty() || credited.isEmpty()) return null
-        if (!wanted.all { want -> credited.any { it == want } }) return null
+        if (!wanted.all { want -> credited.any { sameCanvasName(it, want) } }) return null
 
         var score = 10
 
         // On an album search the "title" is a release name, and Apple's carries
         // a "- EP" / "- Single" the other side never has.
-        val wantTitle = if (albumIsSelf) title.normalizeAlbumForMatch() else title.normalizeForMatch()
-        val hitTitle = if (albumIsSelf) hitName.normalizeAlbumForMatch() else hitName.normalizeForMatch()
+        val wantTitle = (if (albumIsSelf) title.withoutReleaseType() else title).canvasKey()
+        val hitTitle = (if (albumIsSelf) hitName.withoutReleaseType() else hitName).canvasKey()
+        val sameTitle = if (albumIsSelf) sameCanvasRelease(hitName, title) else sameCanvasName(hitName, title)
         score += when {
-            hitTitle == wantTitle -> 15
-            hitTitle.contains(wantTitle) || wantTitle.contains(hitTitle) -> 7
+            sameTitle -> 15
+            // Never on an empty key: "" is contained in everything.
+            wantTitle.isNotEmpty() && hitTitle.isNotEmpty() &&
+                (hitTitle.contains(wantTitle) || wantTitle.contains(hitTitle)) -> 7
             // Same artist, different song. Apple returns these freely and
             // they are exactly the mismatch that has to be kept out.
             else -> -10
         }
 
         if (!album.isNullOrBlank() && hitAlbum.isNotBlank()) {
-            val wantAlbum = album.normalizeAlbumForMatch()
-            val gotAlbum = hitAlbum.normalizeAlbumForMatch()
+            val wantAlbum = album.withoutReleaseType().canvasKey()
+            val gotAlbum = hitAlbum.withoutReleaseType().canvasKey()
             score += when {
-                gotAlbum == wantAlbum -> 20
-                gotAlbum.contains(wantAlbum) || wantAlbum.contains(gotAlbum) -> 10
+                sameCanvasRelease(hitAlbum, album) -> 20
+                wantAlbum.isNotEmpty() && gotAlbum.isNotEmpty() &&
+                    (gotAlbum.contains(wantAlbum) || wantAlbum.contains(gotAlbum)) -> 10
                 else -> 0
             }
         }

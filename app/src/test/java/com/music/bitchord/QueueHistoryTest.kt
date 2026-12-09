@@ -41,16 +41,16 @@ class QueueHistoryTest {
     fun `persisted queue window is bounded independently of live queue size`() {
         val window = LastPlayed.window(size = 10_000, index = 5_000)
 
-        assertEquals(5_000 - MAX_QUEUE_HISTORY, window.first)
-        assertEquals(MAX_QUEUE_HISTORY + 1 + 50, window.count())
+        assertEquals(4_975, window.first)
+        assertEquals(76, window.count())
     }
 
     @Test
-    fun `persisted queue never restores more than MAX_QUEUE_HISTORY history rows`() {
+    fun `persisted queue never restores more than twenty five history rows`() {
         val window = LastPlayed.window(size = 10_000, index = 9_999)
 
-        assertEquals(9_999 - MAX_QUEUE_HISTORY, window.first)
-        assertEquals(MAX_QUEUE_HISTORY + 1, window.count())
+        assertEquals(9_974, window.first)
+        assertEquals(26, window.count())
     }
 
     @Test

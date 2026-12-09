@@ -38,14 +38,25 @@ object AppUpdateChecker {
         val apkUrl: String?,
         /** The release's own Markdown body, shown as this update's "what's new". */
         val notes: String?,
+        /** What GitHub says the APK weighs and hashes to, checked after download. */
+        val apkBytes: Long? = null,
+        val apkSha256: String? = null,
     )
+
+    private class Asset(val url: String, val bytes: Long?, val sha256: String?)
 
     private const val CACHE_SUBDIR = "updates"
     private const val MAX_RESUMES = 8
     private const val CHECK_INTERVAL_MS = 10 * 60 * 1000L
 
-    private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/Geven2442/BitChordPlus/releases/latest"
+    /**
+     * The newest few releases, not just "latest": the phone app and the TV app
+     * are released separately, so the newest release often carries only the
+     * other one's APK. Reading "latest" alone offered a TV an update it could
+     * not install, and could hide one it could.
+     */
+    private const val RELEASES_URL =
+        "https://api.github.com/repos/Geven2442/BitChordPlus/releases?per_page=10"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -83,21 +94,29 @@ object AppUpdateChecker {
         if (!force && now - lastCheckMs < CHECK_INTERVAL_MS) return@withContext
         lastCheckMs = now
         runCatching {
-            val request = Request.Builder().url(LATEST_RELEASE_URL).build()
+            val request = Request.Builder().url(RELEASES_URL).build()
             val body = Http.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) null else response.body?.string()
             } ?: return@runCatching
-            val release = json.parseToJsonElement(body) as? JsonObject ?: return@runCatching
+            val releases = (json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonArray)
+                ?.mapNotNull { it as? JsonObject }
+                ?: return@runCatching
+            // The newest published release that carries this app's own APK.
+            val release = releases.firstOrNull { r ->
+                r["draft"]?.jsonPrimitive?.contentOrNull != "true" &&
+                    r["prerelease"]?.jsonPrimitive?.contentOrNull != "true" &&
+                    apkAsset(r) != null
+            } ?: return@runCatching
             val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
             // BitChord+ updates come from the fork's own releases (same signing key).
-            val apkUrl: String? = apkAssetUrl(release)
+            val asset = apkAsset(release)
             val notes = release["body"]?.jsonPrimitive?.contentOrNull
             val latest = tag.removePrefix("v")
             if (isNewer(latest, BuildConfig.VERSION_NAME)) {
                 val previous = _available.value
                 if (previous != null && previous.version != latest) _download.value = DownloadState.Idle
-                _available.value = UpdateInfo(latest, url, apkUrl, notes)
+                _available.value = UpdateInfo(latest, url, asset?.url, notes, asset?.bytes, asset?.sha256)
             }
         }
     }
@@ -127,7 +146,7 @@ object AppUpdateChecker {
      * [UpdateInfo.apkUrl] null and the UI falls back to opening the releases
      * page.
      */
-    private fun apkAssetUrl(release: JsonObject): String? = runCatching {
+    private fun apkAsset(release: JsonObject): Asset? = runCatching {
         val apks = release["assets"]?.jsonArray
             ?.mapNotNull { it as? JsonObject }
             ?.mapNotNull { asset ->
@@ -136,7 +155,10 @@ object AppUpdateChecker {
                 val ours = name.startsWith(BuildConfig.UPDATE_APK_PREFIX, ignoreCase = true) &&
                     name.endsWith(".apk", ignoreCase = true) &&
                     asset["state"]?.jsonPrimitive?.contentOrNull == "uploaded"
-                if (ours) name.removeSuffix(".apk").removeSuffix(".APK") to url else null
+                val bytes = asset["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+                val sha = asset["digest"]?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
+                if (ours) name.removeSuffix(".apk").removeSuffix(".APK") to Asset(url, bytes, sha) else null
             }
             .orEmpty()
         apks.firstOrNull { (name, _) -> '_' !in name }?.second
@@ -211,6 +233,28 @@ object AppUpdateChecker {
                 } catch (e: java.io.IOException) {
                     if (downloadCancelled || ++attempts > MAX_RESUMES) throw e
                     kotlinx.coroutines.delay(2_000L * attempts)
+                }
+            }
+            // A resumed download that went wrong somewhere only showed up as a
+            // failed install; upstream checked size and hash here, and so do we.
+            info.apkBytes?.let { want ->
+                check(part.length() == want) { "Downloaded file is ${part.length()} bytes, expected $want" }
+            }
+            info.apkSha256?.let { want ->
+                val got = java.security.MessageDigest.getInstance("SHA-256").let { md ->
+                    part.inputStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            md.update(buffer, 0, read)
+                        }
+                    }
+                    md.digest().joinToString("") { "%02x".format(it) }
+                }
+                if (!got.equals(want, ignoreCase = true)) {
+                    part.delete()
+                    error("Downloaded file is damaged; please try again")
                 }
             }
             check(part.renameTo(target)) { "Could not finish the downloaded file" }

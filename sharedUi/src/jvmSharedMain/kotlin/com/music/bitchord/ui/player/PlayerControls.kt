@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.data.isRawSourceId
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
@@ -175,21 +176,6 @@ internal fun playbackOriginText(song: Song, playedBy: String?): String =
             ?: stringResource(Res.string.queue),
     )
 
-/**
- * Whether a "Playing from" label is an id rather than a name — what a page
- * opened before its header arrived stamps on its tracks. Shown as is, that
- * read "Playing from b6fbc6ff6bfbffbbf"; a plain "playlist" says more.
- */
-internal fun isRawSourceId(label: String, sourceId: String?): Boolean {
-    val text = label.trim()
-    if (text.isEmpty()) return true
-    if (sourceId != null && (text == sourceId || text == sourceId.removePrefix("VL") || "VL$text" == sourceId)) return true
-    return RAW_SOURCE_ID.matches(text)
-}
-
-private val RAW_SOURCE_ID = Regex(
-    "^(?:[0-9a-f]{12,}|(?:VL|PL|RD|OLAK5uy_|MPRE|MPSP|UC)[A-Za-z0-9_-]{10,}|local:\\S+|sp_local_\\d+)$",
-)
 
 /**
  * The small caption naming what the player is playing out of — see

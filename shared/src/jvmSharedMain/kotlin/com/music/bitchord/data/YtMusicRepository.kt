@@ -1,5 +1,6 @@
 package com.music.bitchord.data
 
+import kotlinx.coroutines.flow.flowOn
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.innertube.InnertubeParser
@@ -1233,6 +1234,10 @@ object YtMusicRepository {
             }
         }
     }
+        // Every new row is compared against every held one, a dozen regexes a
+        // pair: for a prolific artist that was seconds of the main thread when
+        // the screen collected it there.
+        .flowOn(Dispatchers.Default)
 
     /**
      * Songs search finds under this artist that the page's own Songs shelf does

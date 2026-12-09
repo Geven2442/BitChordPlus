@@ -64,6 +64,13 @@ class QueueCoordinatorTest {
                     items[args[0] as Int] = args[1] as MediaItem
                     null
                 }
+                "replaceMediaItems" -> {
+                    val from = args[0] as Int
+                    @Suppress("UNCHECKED_CAST")
+                    val replacements = args[2] as List<MediaItem>
+                    replacements.forEachIndexed { offset, item -> items[from + offset] = item }
+                    null
+                }
                 "removeMediaItems" -> {
                     onRemoval()
                     val from = args[0] as Int

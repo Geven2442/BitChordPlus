@@ -1135,14 +1135,35 @@ object StreamResolver {
     /** What a track YouTube answers "not available" for is reported as. */
     const val UNAVAILABLE_REASON = "This track isn't available (removed or region-locked)"
 
+    /**
+     * Only YouTube's own "this video is gone" answers count, never a client
+     * being turned away: a throttle ("try again later"), a client YouTube no
+     * longer serves ("not available on this app"), an expired signature
+     * ("Video unavailable" after a stale timestamp, see Innertube) or a bot
+     * check all clear up on their own, and treating them as permanent used to
+     * skip — and rescue — whole queues of perfectly good tracks.
+     */
     private fun isGoneStatus(message: String?): Boolean {
-        val text = message ?: return false
-        if ("LOGIN_REQUIRED" in text) return false
-        return "UNPLAYABLE" in text ||
-            "Got error ERROR" in text ||
-            "not available" in text ||
-            "unavailable" in text.lowercase()
+        val text = message?.lowercase() ?: return false
+        if (TRANSIENT_HINTS.any { it in text }) return false
+        val status = "unplayable" in text || "got error error" in text
+        return status && GONE_REASONS.any { it in text }
     }
+
+    private val TRANSIENT_HINTS = listOf(
+        "login_required", "try again", "later", "on this app", "reload", "sign in",
+        "bot", "too many", "rate limit", "playback on other websites", "content isn't available, try",
+    )
+
+    private val GONE_REASONS = listOf(
+        "this video is not available",
+        "this video is unavailable",
+        "this video has been removed",
+        "not available in your country",
+        "uploader has not made this video available",
+        "no longer available",
+        "has been terminated",
+    )
 
     /** How many times the watch page is worth asking for before giving up. */
     private const val EXTRACTION_ATTEMPTS = 3

@@ -1037,7 +1037,6 @@
 
 
     <string name="auto_quick_picks">Quick picks</string>
-    <string name="auto_for_you">为你推荐</string>
 
     <string name="auto_recents">Recent</string>
 
@@ -1531,68 +1530,6 @@
     <string name="drive_backup_row_subtitle">在你的所有设备间备份并同步 Replay</string>
     <string name="drive_over_cellular">使用移动数据同步</string>
     <string name="drive_over_cellular_subtitle">关闭时，自动同步会等待 Wi-Fi</string>
-    <string name="status_bar_lyrics">状态栏歌词</string>
-    <string name="status_bar_lyrics_subtitle">用「即時更新」另外發一則通知，在狀態欄和 Now Bar 顯示目前這句歌詞；Now Bar／狀態欄膠囊也會顯示媒體通知的歌詞，想完全不顯示請兩個都關</string>
-    <string name="car_lyrics">Android Auto 显示歌词</string>
-    <string name="car_lyrics_subtitle">连上车机时，在车机画面显示当前这句歌词</string>
-    <string name="phone_lyrics">通知与锁屏歌词</string>
-    <string name="phone_lyrics_subtitle">在媒體通知、鎖定畫面顯示目前這句歌詞；三星的 Now Bar 和狀態欄膠囊會直接沿用這裡的歌詞，所以關掉這個才會讓它們不再顯示</string>
-    <string name="phone_lyrics_on_title">歌词放在歌名那行</string>
-    <string name="lyrics_on_title_subtitle">第一行歌词，第二行「歌名 · 歌手」</string>
-    <string name="lyrics_after_title_subtitle">第一行「歌名 · 歌手」，第二行歌词</string>
-    <string name="car_lyrics_on_title">歌词放在歌名那行</string>
-    <string name="update_channel_name">应用更新</string>
-    <string name="update_notification_title">BitChord+ 有新版本</string>
-    <string name="update_notification_text">%1$s 已发布，点一下更新。</string>
-    <string name="original_queue_logic">原版播放逻辑</string>
-    <string name="original_queue_logic_subtitle">开启后，播过的“下一首播放”歌曲会从队列移除，和原版 BitChord 一样；关闭则保留为记录（YouTube Music 风格）</string>
-    <string name="keep_queued_on_new_play">开始新播放时保留待播歌曲</string>
-    <string name="keep_queued_on_new_play_subtitle">开启后，开始播放新的歌单或专辑时，之前用“下一首播放”加入但还没播的歌会继续排在前面；关闭则一并清除</string>
-    <string name="car_lyrics_translation">车机歌词显示翻译</string>
-    <string name="car_lyrics_translation_subtitle">车机的歌词行改为“原文 ／ 翻译”，翻译语言跟随歌词翻译设置（需要网络）</string>
-    <string name="phone_lyrics_newline">歌词换行显示（实验）</string>
-    <string name="phone_lyrics_newline_subtitle">歌名与歌手排一行，歌词换到下一行；给灵动岛／Now Bar 这种只合并成一行的样式使用，不同机型效果可能不同</string>
-    <string name="show_less">收合</string>
-    <string name="all_songs">全部歌曲</string>
-    <string name="lyrics_when_screen_off">息屏時也更新歌詞</string>
-    <string name="lyrics_when_screen_off_subtitle">關螢幕（含息屏顯示）時，鎖定畫面和通知上的歌詞仍會繼續更新；會多耗一點電</string>
-    <string name="lyric_lead">歌詞提前量</string>
-    <string name="lyric_lead_subtitle">通知、鎖定畫面和 Now Bar 的歌詞比歌聲慢時，把數值調大；跑到歌聲前面就調小。預設 350 ms。</string>
-    <string name="settings_lyrics">歌詞</string>
-    <string name="voice_control">語音控制</string>
-    <string name="voice_control_subtitle">把「語音控制」磚加到快速設定，點一下再說「下一首」「上一首」「暫停」「音量調到五十」。需要麥克風權限。</string>
-    <string name="voice_continuous">持續聆聽（免按）</string>
-    <string name="voice_continuous_subtitle">螢幕關閉後也持續聽，必須完整說出指令（如「下一首」「大聲一點」）才會執行，避免歌詞誤觸。較耗電，通知欄會顯示聆聽中。App 被系統關閉後，需重新打開 App 才會恢復。</string>
-    <string name="voice_notification_title">BitChord+ 語音控制</string>
-    <string name="voice_notification_text">聆聽中：說「下一首」「暫停」「音量調到五十」</string>
-    <string name="voice_notification_stop">停止</string>
-    <string name="voice_tile_label">語音控制</string>
-    <string name="voice_listening">聆聽中…</string>
-    <string name="voice_not_enabled">請先到設定開啟語音控制</string>
-    <string name="voice_no_permission">需要麥克風權限</string>
-    <string name="voice_not_understood">沒聽懂指令</string>
-    <string name="voice_not_available">這支手機沒有可用的語音辨識</string>
-    <string name="phone_lyrics_translation">状态栏与锁屏歌词显示翻译</string>
-    <string name="phone_lyrics_translation_subtitle">状态栏、锁屏与通知的歌词改为显示翻译后的文字，翻译语言跟随歌词翻译设置；翻译送达前先显示原文（需要网络）</string>
-    <string name="video_quality_wifi">Wi-Fi 视频画质</string>
-    <string name="video_quality_cellular">移动网络视频画质</string>
-    <string name="video_quality_mode_auto">自动（建议）</string>
-    <string name="video_quality_mode_auto_detail">根据网速调整，网络好时尽量用高画质（1440p、4K）</string>
-    <string name="video_quality_mode_high">较高画质</string>
-    <string name="video_quality_mode_high_detail">始终使用视频提供的最高画质，耗用流量较多</string>
-    <string name="video_quality_mode_saver">数据节省模式</string>
-    <string name="video_quality_mode_saver_detail">较低画质（360p）</string>
-    <string name="video_quality_footer">音乐视频的默认画质，按当前连接类型应用。视频没有 1440p 或 4K 时，会使用它有的最高画质。在视频画面上手动选的画质优先。</string>
-    <string name="lyrics_roman_and_translated">罗马拼音与翻译同时显示</string>
-    <string name="lyrics_roman_and_translated_subtitle">翻译歌词时，在每行下方多显示罗马拼音（原文／拼音／翻译三层）</string>
-    <string name="lyrics_to_traditional">简体歌词自动转繁体</string>
-    <string name="lyrics_to_traditional_subtitle">App 语言为繁体中文时，简体中文歌词直接转成繁体显示，不需要点翻译</string>
-    <string name="car_swap_lines">交换歌词与歌名</string>
-    <string name="car_translation_only">车机：只显示翻译</string>
-    <string name="car_translation_only_title">车机：只显示翻译</string>
-    <string name="car_translation_only_subtitle">Android Auto 的歌词行只显示翻译后的文字，并自动开启翻译；车机画面上也有按钮可以随时切换</string>
-    <string name="car_auto_lyrics_on_title">连上车机时自动开启</string>
-    <string name="car_auto_lyrics_on_title_subtitle">每次连上 Android Auto 时，自动把歌词放在歌名那行；关闭后会保留你自己的选择</string>
     <string name="automix_art_transition">封面过渡</string>
     <string name="automix_art_transition_subtitle">AutoMix 期间在曲目之间平滑过渡封面。</string>
     <string name="automix_mini_art_transition">迷你播放器封面过渡</string>
@@ -1653,10 +1590,4 @@
     <string name="replay_year_summary_minutes">收听分钟数</string>
     <string name="replay_year_mute">将故事静音</string>
     <string name="replay_year_unmute">取消故事静音</string>
-    <string name="rescue_unplayable">自动替换无法播放的歌曲</string>
-    <string name="rescue_unplayable_subtitle">歌曲被下架或在你的地区无法播放时，自动找同一位歌手的同一首歌的其他上架版本来播放。不会改用翻唱、DJ、伴奏或现场版</string>
-    <string name="rescue_updates_playlists">一并更新我的歌单</string>
-    <string name="rescue_updates_playlists_subtitle">如果是你自己的歌单，也把歌单里播不了的那首换成能播的版本</string>
-    <string name="rescue_toast">“%1$s”无法播放，已改播其他上架版本</string>
-    <string name="rescue_toast_playlist">“%1$s”无法播放，已改播其他上架版本并更新歌单</string>
 </resources>

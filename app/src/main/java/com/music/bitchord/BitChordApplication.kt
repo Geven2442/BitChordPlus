@@ -232,6 +232,10 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // account and the schedule this loads.
         com.music.bitchord.data.backup.DriveBackup.init(this)
         com.music.bitchord.data.UpdateCheckWorker.schedule(this)
+        // Canvas matching compares titles in their own script; this lets
+        // "陈小满" and "陳小滿" agree. The transliterator loads on first use.
+        com.music.bitchord.data.canvas.canvasScriptFolder =
+            com.music.bitchord.playback.UnplayableRescue::toTraditional
         // Initialize LastFM with saved settings if available
         initLastfm()
         // The public "apps open right now" count; see Presence.

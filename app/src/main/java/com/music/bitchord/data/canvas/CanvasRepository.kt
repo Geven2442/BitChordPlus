@@ -40,7 +40,9 @@ import kotlinx.coroutines.withContext
 object CanvasRepository {
 
     private const val TAG = "CanvasRepository"
-    private const val CACHE_SIZE = 64
+    // A few hundred bytes an entry; 64 was a single album's worth, so every
+    // other song of a long session was looked up again.
+    private const val CACHE_SIZE = 512
 
     /**
      * A settled answer for one track or release.
@@ -216,9 +218,12 @@ object CanvasRepository {
                 ) return@withLock it.artwork
             }
         }
+        sourceFailed = false
         val found = withContext(Dispatchers.IO) { lookUp() }
         if (AppSettings.disableSpotifyCanvas.value && found?.source == CanvasSource.SPOTIFY) return@withLock null
-        synchronized(cache) { cache[key] = Entry(found, withAlbum) }
+        // A miss where a provider could not be reached (offline, timed out) is
+        // not "this track has no clip": kept, it held for the whole process.
+        if (found != null || !sourceFailed) synchronized(cache) { cache[key] = Entry(found, withAlbum) }
         found
     }
 
@@ -229,6 +234,10 @@ object CanvasRepository {
      * too, unless it was reached blind and there is now an album name to try,
      * which is the one case worth spending a second round of requests on.
      */
+    /** Set when a provider threw during the lookup [lock] is serialising. */
+    @Volatile
+    private var sourceFailed = false
+
     private fun Entry.reusable(withAlbum: Boolean): Boolean =
         artwork != null || this.withAlbum || !withAlbum
 
@@ -246,7 +255,11 @@ object CanvasRepository {
     ): CanvasArtwork? {
         for (source in sources) {
             val found = runCatching { source() }
-                .onFailure { Log.d(TAG, "source failed: ${it.message}") }
+                .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    sourceFailed = true
+                    Log.d(TAG, "source failed: ${it.message}")
+                }
                 .getOrNull()
                 ?: continue
             if (!accept(found)) {

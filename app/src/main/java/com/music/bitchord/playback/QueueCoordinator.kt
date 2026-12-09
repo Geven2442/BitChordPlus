@@ -131,9 +131,16 @@ object QueueCoordinator {
         val currentIndex = player.currentMediaItemIndex
         if (currentIndex <= 0 || player.currentMediaItem == null) return
         if (tierAt(currentIndex) != QueueTier.CONTEXT) return
-        for (i in 0 until currentIndex) {
-            if (tierAt(i) != QueueTier.USER_QUEUE) continue
+        // Retagged in one batch: a replace per row fired a timeline change per
+        // row — a snapshot save, a session publish and a UI rebuild each —
+        // right on the track change.
+        val retag = (0 until currentIndex).filter { tierAt(it) == QueueTier.USER_QUEUE }
+        if (retag.isEmpty()) return
+        val first = retag.first()
+        val last = retag.last()
+        val replacements = (first..last).map { i ->
             val item = player.getMediaItemAt(i)
+            if (i !in retag) return@map item
             val extras = android.os.Bundle(item.mediaMetadata.extras ?: android.os.Bundle()).apply {
                 putString(EXTRA_QUEUE_TIER, QueueTier.CONTEXT.name)
             }
@@ -143,8 +150,9 @@ object QueueCoordinator {
             mediaItemEntryIds[item]?.let { mediaItemEntryIds[retagged] = it }
             mediaItemCanonicalIndices[item]?.let { mediaItemCanonicalIndices[retagged] = it }
             mediaItemTiers[retagged] = QueueTier.CONTEXT
-            player.replaceMediaItem(i, retagged)
+            retagged
         }
+        player.replaceMediaItems(first, last + 1, replacements)
     }
 
     /** @see QueueTimeline.buildJumpQueue */

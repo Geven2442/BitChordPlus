@@ -69,7 +69,25 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         private const val NOTIFICATION_ID = 7430
         private const val WORK = "update_check_daily"
 
+        /**
+         * Enqueued once per install and app version, off the main thread:
+         * WorkManager's own database is what upstream keeps out of cold start
+         * (its auto-initializer is removed in the manifest), and KEEP made
+         * every later launch a no-op that still paid for opening it.
+         */
         fun schedule(context: Context) {
+            val app = context.applicationContext
+            val prefs = app.getSharedPreferences("update_check_worker", Context.MODE_PRIVATE)
+            val stamp = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+            if (prefs.getLong("scheduled_for", -1L) == stamp) return
+            Thread({
+                runCatching { enqueue(app) }.onSuccess {
+                    prefs.edit().putLong("scheduled_for", stamp).apply()
+                }
+            }, "update-check-schedule").apply { isDaemon = true }.start()
+        }
+
+        private fun enqueue(context: Context) {
             val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(1, TimeUnit.DAYS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()

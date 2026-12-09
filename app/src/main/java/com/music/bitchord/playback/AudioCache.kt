@@ -1406,7 +1406,9 @@ object AudioCache {
         var cause: Throwable? = error
         var depth = 0
         while (cause != null && depth++ < 8) {
-            if (cause is StreamResolver.PermanentlyUnplayableException) return true
+            if (cause is StreamResolver.PermanentlyUnplayableException) {
+                return cause.message == StreamResolver.UNAVAILABLE_REASON
+            }
             cause = cause.cause?.takeIf { it !== cause }
         }
         return false

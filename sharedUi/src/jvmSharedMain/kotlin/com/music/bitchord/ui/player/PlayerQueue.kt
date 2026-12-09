@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.data.isRawSourceId
 import com.music.bitchord.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import com.music.bitchord.sharedui.resources.*
@@ -459,9 +460,9 @@ internal fun InlineQueue(
     }
     val nowPlaying = tracks.nowPlaying
     val contextSong = tracks.context.firstOrNull()?.song
-    val contextTitle = contextSong?.playbackSource?.takeIf { it.isNotBlank() }
+    val contextTitle = contextSong?.let { s -> s.playbackSource?.takeUnless { isRawSourceId(it, s.playbackSourceId) } }
         ?: contextSong?.albumName?.takeIf { it.isNotBlank() }
-        ?: nowPlaying?.song?.playbackSource?.takeIf { it.isNotBlank() }
+        ?: nowPlaying?.song?.let { s -> s.playbackSource?.takeUnless { isRawSourceId(it, s.playbackSourceId) } }
         ?: nowPlaying?.song?.albumName?.takeIf { it.isNotBlank() }
 
     // Start at what plays next; history stays above, reachable by scrolling up.

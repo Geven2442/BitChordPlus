@@ -396,7 +396,7 @@ object MusicVideoEngine {
             VideoQualityMode.AUTO -> Unit
         }
         val kbps = downstreamKbps()
-        return if (metered) {
+        return minOf(screenCap(), if (metered) {
             when {
                 kbps >= 30_000 -> 1080
                 kbps >= 15_000 -> 720
@@ -408,7 +408,19 @@ object MusicVideoEngine {
                 kbps >= 20_000 -> 1440
                 else -> AUTO_HEIGHT
             }
-        }
+        })
+    }
+
+    /**
+     * The tallest rung this screen can show in full screen. On Wi-Fi the link
+     * speed is hundreds of Mbit/s almost everywhere, so without this Auto
+     * opened nearly every video in 4K VP9/AV1 on a 1080p screen — decoding
+     * four times the pixels for nothing, warm and battery-hungry.
+     */
+    private fun screenCap(): Int {
+        val metrics = appContext?.resources?.displayMetrics ?: return AUTO_HEIGHT
+        val shortSide = minOf(metrics.widthPixels, metrics.heightPixels)
+        return listOf(2160, 1440, 1080, 720).firstOrNull { it <= shortSide + 40 } ?: 720
     }
 
     /** The height asked for: the held one, else what Auto opens at for this connection. */

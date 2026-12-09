@@ -3003,7 +3003,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             // title is what the user just tapped, and must not
                             // be swapped for the header's wording underneath them.
                             page.header?.let { header ->
-                                if (title.isBlank()) name = header.title
+                                // Or a title that is only the page's id: one carried
+                                // in from a "Playing from" label stamped before a
+                                // header ever arrived, which would otherwise be
+                                // handed straight on to the next queue.
+                                if (title.isBlank() || com.music.bitchord.data.isRawSourceId(title, browseId)) name = header.title
                                 // Album cards often only carry the artist, while
                                 // the page header also carries the release year.
                                 // Prefer that richer line so the year appears
