@@ -7671,7 +7671,8 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             while (isActive) {
                 driveDirectWindow()
-                delay(DIRECT_WINDOW_STEP_MS)
+                // Nothing to open while nothing plays; no need to look twice a second.
+                delay(if (player?.isPlaying == true) DIRECT_WINDOW_STEP_MS else DIRECT_WINDOW_IDLE_STEP_MS)
             }
         }
     }
@@ -9159,6 +9160,14 @@ class PlaybackService : MediaLibraryService() {
         if (lyricsTickerJob?.isActive == true) return
         lyricsTickerJob = scope.launch(Dispatchers.Main) {
             while (isActive) {
+                // Screen off, no car, and lyrics-with-the-screen-off not asked
+                // for: nothing shows the line, so a tick per lyric line was only
+                // main-thread work and a metadata change nobody sees. Look again
+                // every few seconds; the line catches up once the screen is on.
+                if (!isScreenOn() && !carConnected() && !AppSettings.lyricsWhenScreenOff.value) {
+                    delay(SCREEN_OFF_LYRIC_POLL_MS)
+                    continue
+                }
                 updateLyricSubtitle()
                 delay(nextLyricDelayMs())
             }
@@ -11132,6 +11141,8 @@ class PlaybackService : MediaLibraryService() {
 
         /** How often [driveDirectWindow] checks whether the next track's window has opened. */
         const val DIRECT_WINDOW_STEP_MS = 500L
+        const val DIRECT_WINDOW_IDLE_STEP_MS = 2_000L
+        const val SCREEN_OFF_LYRIC_POLL_MS = 3_000L
 
         /**
          * How long the playhead has to run on its own after a seek before the
