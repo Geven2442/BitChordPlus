@@ -106,7 +106,13 @@ suspend fun loadAutoplayTracks(
     // they would only be converted again, when the station's songs are the answer.
     val videos = seedSong.isVideo && seed == seedSong.videoId && !MusicOnlyPlayback.isActive()
     val related = YtMusicRepository.radio(seed, preferVideo = videos).getOrElse { return Result.failure(it) }
-    val extra = QueueBuilder.extend(existing, related, limit, preferVideos = videos)
+    var extra = QueueBuilder.extend(existing, related, limit, preferVideos = videos)
+    // A single or a niche track's radio can hold nothing the queue and the
+    // session haven't already got, and the queue then simply stopped after it.
+    // Fall back on the same artist's other songs rather than end the session.
+    if (extra.isEmpty()) {
+        extra = artistFallback(existing, seedSong, limit)
+    }
     if (extra.isEmpty()) return Result.success(emptyList())
 
     return Result.success(extra.map {
@@ -117,4 +123,35 @@ suspend fun loadAutoplayTracks(
             playbackSourceId = seedSong.playbackSourceId,
         ).asQueueEntry(QueueTier.AUTOPLAY)
     })
+}
+
+/** Words that mark a backing track, which is never a good thing to be played on after a song. */
+private val BACKING_MARKERS = listOf(
+    "伴奏", "instrumental", "inst.", "karaoke", "ktv", "off vocal", "off-vocal", "backing track", "純音樂", "纯音乐",
+)
+
+/** True for an instrumental / karaoke / backing version, going by its title. */
+internal fun looksLikeBackingTrack(title: String): Boolean {
+    val lower = title.lowercase()
+    return BACKING_MARKERS.any { it in lower }
+}
+
+/**
+ * Other songs by the seed's first credited artist, for when the seed's radio has
+ * nothing new to offer. Backing tracks and anything already queued or heard are
+ * left out.
+ */
+private suspend fun artistFallback(existing: List<Song>, seedSong: Song, limit: Int): List<Song> {
+    val artist = seedSong.artist
+        .split(',', '，', '&', '、', '/', '＆')
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() }
+        ?: return emptyList()
+    val pool = YtMusicRepository.search(artist, SearchFilter.SONGS)
+        .getOrNull()
+        ?.filterIsInstance<SearchResult.Track>()
+        ?.map { it.song }
+        ?.filter { it.artist.contains(artist, ignoreCase = true) && !looksLikeBackingTrack(it.title) }
+        .orEmpty()
+    return QueueBuilder.extend(existing, pool, limit, preferVideos = false)
 }
