@@ -143,6 +143,7 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.model.isExactArtistMatch
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.PlaybackSourceType
@@ -2890,7 +2891,16 @@ private fun BitChordApp(
                     )
                 } else {
                     scope.launch {
-                        val found = YtMusicRepository.findArtistPageId(name).getOrNull()
+                        // The track's own watch entry names its artists with their
+                        // channels, which a home card or queue row often lacks. That
+                        // is the right page by construction, so it goes before a
+                        // search by name that can only ever accept an exact match.
+                        val linked = YtMusicRepository.trackLinks(displayedSong.videoId).getOrNull()
+                            ?.let { song ->
+                                song.artists.firstOrNull { it.browseId != null && isExactArtistMatch(it.name, name) }?.browseId
+                                    ?: song.artistId?.takeIf { song.artist.contains(name, ignoreCase = true) }
+                            }
+                        val found = linked ?: YtMusicRepository.findArtistPageId(name).getOrNull()
                         if (found != null) {
                             viewModel.openDetail(
                                 found,
