@@ -83,6 +83,11 @@ object OfflinePlaylists {
         }
     }
 
+    /** Reads the playlists again after a restore replaced what is on disk. */
+    fun reload() {
+        if (this::prefs.isInitialized) publish(load())
+    }
+
     fun isOfflinePlaylist(browseId: String?): Boolean = browseId?.startsWith(PREFIX) == true
 
     fun isLikedPage(browseId: String?): Boolean = browseId == PREFIX + LIKED_ID

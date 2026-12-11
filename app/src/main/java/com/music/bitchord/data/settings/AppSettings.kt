@@ -212,6 +212,7 @@ object AppSettings {
 
     /** Only for the Discord, WebDAV and SMB secrets — everything else on here is plain prefs. */
     private lateinit var authStore: AuthStore
+    private lateinit var appContext: Context
 
     /**
      * Quality ceilings, one per kind of connection — the point of the split is
@@ -1061,6 +1062,7 @@ object AppSettings {
      * one here was a measurable slice of cold start.
      */
     fun init(context: Context, authStore: AuthStore) {
+        appContext = context.applicationContext
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
         this.authStore = authStore
         moveSecretsOutOfSettings()
@@ -2578,7 +2580,22 @@ object AppSettings {
      */
     fun exportPrefs(): Map<String, Any?> {
         if (!this::prefs.isInitialized) return emptyMap()
-        return prefs.all.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
+        val out = LinkedHashMap<String, Any?>(prefs.all.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL })
+        // Lists and choices that live in preference files of their own.
+        if (this::appContext.isInitialized) {
+            for (file in EXTRA_PREF_FILES) {
+                appContext.getSharedPreferences(file, Context.MODE_PRIVATE).all.forEach { (key, value) ->
+                    if (value != null) out["$EXTRA_PREFIX$file:$key"] = value
+                }
+            }
+        }
+        // The scrobbling connections the person chose to carry between phones.
+        if (this::authStore.isInitialized) {
+            for (key in SYNCED_SECRETS) {
+                authStore.settingSecret(key)?.takeIf { it.isNotBlank() }?.let { out["$SECRET_PREFIX$key"] = it }
+            }
+        }
+        return out
     }
 
     /**
@@ -2595,7 +2612,10 @@ object AppSettings {
         val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
         prefs.edit().apply {
             clear()
-            val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
+            val incoming = values.filterKeys {
+                it !in SECRETS && it !in DEVICE_LOCAL &&
+                    !it.startsWith(EXTRA_PREFIX) && !it.startsWith(SECRET_PREFIX)
+            }
             (kept + incoming).forEach { (key, value) ->
                 when (value) {
                     is Boolean -> putBoolean(key, value)
@@ -2608,8 +2628,76 @@ object AppSettings {
                 }
             }
         }.apply()
+        restoreExtras(values)
         reload()
     }
+
+    /**
+     * Puts back what [exportPrefs] added beside the main preference file: each
+     * extra file is replaced whole, and only when the backup holds something for
+     * it — an older backup says nothing about these files, and silence must not
+     * empty them. The stores that keep them in memory are told to read them again.
+     */
+    private fun restoreExtras(values: Map<String, Any?>) {
+        if (!this::appContext.isInitialized) return
+        var touched = false
+        for (file in EXTRA_PREF_FILES) {
+            val head = "$EXTRA_PREFIX$file:"
+            val own = values.filterKeys { it.startsWith(head) }
+            if (own.isEmpty()) continue
+            appContext.getSharedPreferences(file, Context.MODE_PRIVATE).edit().apply {
+                clear()
+                own.forEach { (key, value) -> putAny(key.removePrefix(head), value) }
+            }.commit()
+            touched = true
+        }
+        if (this::authStore.isInitialized) {
+            for (key in SYNCED_SECRETS) {
+                val value = values["$SECRET_PREFIX$key"] as? String
+                if (!value.isNullOrBlank()) authStore.setSettingSecret(key, value)
+            }
+        }
+        if (touched) {
+            com.music.bitchord.data.spotify.LocalPlaylistStore.init(appContext)
+            com.music.bitchord.data.OfflinePlaylists.reload()
+            com.music.bitchord.playback.OriginalVersion.init(appContext)
+        }
+    }
+
+    private fun android.content.SharedPreferences.Editor.putAny(key: String, value: Any?) {
+        when (value) {
+            is Boolean -> putBoolean(key, value)
+            is Int -> putInt(key, value)
+            is Long -> putLong(key, value)
+            is Float -> putFloat(key, value)
+            is String -> putString(key, value)
+            is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+            else -> Unit
+        }
+    }
+
+    /**
+     * Separate preference files whose contents belong to a backup too: the
+     * playlists made on or imported to this phone, the tracks pinned to their
+     * original upload, and the small choices kept beside the player and Replay.
+     */
+    private val EXTRA_PREF_FILES = listOf(
+        "bitchord_local_playlists",
+        "bitchord_offline_playlists",
+        "bitchord_original_versions",
+        "music_video",
+        "replay_year",
+    )
+    private const val EXTRA_PREFIX = "xp:"
+    private const val SECRET_PREFIX = "sec:"
+
+    /** The Last.fm and ListenBrainz connections, which a backup carries on purpose. */
+    private val SYNCED_SECRETS = listOf(
+        KEY_LASTFM_SESSION_KEY,
+        KEY_LASTFM_API_KEY,
+        KEY_LASTFM_SECRET,
+        KEY_LISTENBRAINZ_TOKEN,
+    )
 
     /**
      * Preferences an export must not carry — credentials, not configuration.

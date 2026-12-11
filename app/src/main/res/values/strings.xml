@@ -1385,7 +1385,7 @@
     <string name="drive_sign_in_again_subtitle">Google Drive access was removed. Sign in again to keep backing up.</string>
     <string name="drive_sign_in_again">Sign in</string>
     <string name="drive_restore_header">Restore</string>
-    <string name="drive_backup_footer">Backups are kept in a hidden app folder in your Google Drive and count toward your Drive storage. Passwords and sign-ins are never included. To delete it, open Drive → Settings → Manage apps.</string>
+    <string name="drive_backup_footer">Backups are kept in a hidden app folder in your Google Drive and count toward your Drive storage. Last.fm and ListenBrainz connections are included; YouTube Music sign-in and passwords never are. To delete it, open Drive → Settings → Manage apps.</string>
     <string name="drive_restore_connect_first">Connect a Google account first</string>
     <string name="drive_restore_action">Restore</string>
     <string name="drive_disconnect_confirm_title">Disconnect Google Drive?</string>
@@ -1432,7 +1432,7 @@
     <string name="drive_this_phone_header">This phone</string>
     <string name="drive_this_phone_subtitle">The device this phone backs up as</string>
     <string name="drive_restore_confirm_title">Restore as %1$s?</string>
-    <string name="drive_restore_confirm_body">This phone becomes %1$s. Its listening history and settings replace this phone\'s, and from now on this phone syncs as %1$s. Sign-ins aren\'t included.</string>
+    <string name="drive_restore_confirm_body">This phone becomes %1$s. Its listening history and settings replace this phone\'s, and from now on this phone syncs as %1$s. Last.fm and ListenBrainz connections come along; YouTube Music sign-in doesn\'t.</string>
     <string name="drive_disconnect_confirm_body">Syncing stops. Everything already in your Drive is kept, and your other devices\' listening is removed from Replay on this phone until you connect again.</string>
     <string name="drive_backup_row_subtitle">Back up and sync Replay across your devices</string>
     <string name="drive_over_cellular">Sync over mobile data</string>

@@ -1478,7 +1478,7 @@
     <string name="drive_sign_in_again_subtitle">Google 雲端硬碟的存取權已遭移除。請重新登入以繼續備份。</string>
     <string name="drive_sign_in_again">登入</string>
     <string name="drive_restore_header">還原</string>
-    <string name="drive_backup_footer">備份會存放在你 Google 雲端硬碟中的隱藏應用程式資料夾，並佔用雲端硬碟儲存空間。絕不包含密碼和登入資訊。如要刪除，請開啟雲端硬碟 → 設定 → 管理應用程式。</string>
+    <string name="drive_backup_footer">備份會存放在你 Google 雲端硬碟中的隱藏應用程式資料夾，並佔用雲端硬碟儲存空間。會包含 Last.fm 和 ListenBrainz 的連線，但絕不包含 YouTube Music 登入和密碼。如要刪除，請開啟雲端硬碟 → 設定 → 管理應用程式。</string>
     <string name="drive_restore_connect_first">請先連結 Google 帳戶</string>
     <string name="drive_restore_action">還原</string>
     <string name="drive_disconnect_confirm_title">要中斷 Google 雲端硬碟連結嗎？</string>
@@ -1525,7 +1525,7 @@
     <string name="drive_this_phone_header">這支手機</string>
     <string name="drive_this_phone_subtitle">這支手機備份所用的裝置</string>
     <string name="drive_restore_confirm_title">要還原為 %1$s 嗎？</string>
-    <string name="drive_restore_confirm_body">這支手機會成為 %1$s。該裝置的收聽記錄和設定會取代這支手機上的，之後這支手機將以 %1$s 的身分同步。不包含登入資訊。</string>
+    <string name="drive_restore_confirm_body">這支手機會成為 %1$s。該裝置的收聽記錄和設定會取代這支手機上的，之後這支手機將以 %1$s 的身分同步。會一併還原 Last.fm 和 ListenBrainz 連線，但不包含 YouTube Music 登入。</string>
     <string name="drive_disconnect_confirm_body">同步會停止。雲端硬碟中的內容會保留，在重新連結之前，這支手機的 Replay 將不再包含你其他裝置的收聽記錄。</string>
     <string name="drive_backup_row_subtitle">在你的所有裝置間備份並同步 Replay</string>
     <string name="drive_over_cellular">使用行動數據同步</string>
