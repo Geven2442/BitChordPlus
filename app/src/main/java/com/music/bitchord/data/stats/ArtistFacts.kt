@@ -123,7 +123,41 @@ object ArtistFacts {
 
     /** Whether a genre chart can be drawn at all on this build and these settings. */
     val genresAvailable: Boolean
-        get() = AppSettings.replayGenres.value && BuildConfig.LASTFM_API_KEY.isNotBlank()
+        get() = AppSettings.replayGenres.value && apiKey().isNotBlank()
+
+    /** The build's own Last.fm key, or failing that the one the listener entered under Last.fm. */
+    private fun apiKey(): String =
+        BuildConfig.LASTFM_API_KEY.ifBlank { AppSettings.lastfmApiKey.value.trim() }
+
+    /** Whether a playlist can be sorted by genre at all: that needs only a Last.fm key. */
+    val genreSortAvailable: Boolean get() = apiKey().isNotBlank()
+
+    /**
+     * What is known of an artist's genres for a playlist sort.
+     *
+     * Unlike [genresFor] this ignores the Replay genre switch: sorting a
+     * playlist by genre is something the listener asked for outright, and it
+     * sends the same thing the Replay chart would — an artist's name.
+     */
+    fun genresForSort(artist: String): List<String> = known[key(artist)]?.genres.orEmpty()
+
+    /**
+     * Asks Last.fm for the artists in [names] whose genres aren't known yet,
+     * one at a time and spaced out, publishing after each so an open page
+     * re-sorts as the answers arrive. Cancelling the caller stops it.
+     */
+    suspend fun lookUpGenres(names: Collection<String>) {
+        if (!ready || !genreSortAvailable) return
+        val retryAfter = TimeUnit.DAYS.toMillis(RETRY_DAYS)
+        for (name in names.map { it.trim() }.filter { it.isNotEmpty() && it.length <= MAX_NAME_LENGTH }.distinct()) {
+            val entry = known[key(name)]
+            if (entry != null && (entry.genres.isNotEmpty() || System.currentTimeMillis() - entry.genresAt < retryAfter)) continue
+            runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { fetchGenres(name) } }
+                .onFailure { Log.w(TAG, "Genre lookup failed for $name", it) }
+            _revision.value++
+            delay(GENRE_SORT_SPACING_MS)
+        }
+    }
 
     // ── Reading ─────────────────────────────────────────────────────────────
     //
@@ -231,7 +265,7 @@ object ArtistFacts {
     private fun fetchGenres(name: String) {
         val url = "https://ws.audioscrobbler.com/2.0/?method=artist.gettoptags" +
             "&artist=${Uri.encode(name)}" +
-            "&api_key=${Uri.encode(BuildConfig.LASTFM_API_KEY)}" +
+            "&api_key=${Uri.encode(apiKey())}" +
             "&autocorrect=1&format=json"
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         val body = Http.client.newCall(request).execute().use { response ->
@@ -324,6 +358,7 @@ object ArtistFacts {
     private const val MAX_GENRES_PER_ARTIST = 2
     private const val MAX_ARTISTS = 4_000
     private const val REQUEST_SPACING_MS = 1_500L
+    private const val GENRE_SORT_SPACING_MS = 250L
     private const val SAVE_INTERVAL_MS = 5_000L
     private const val RETRY_DAYS = 14L
 

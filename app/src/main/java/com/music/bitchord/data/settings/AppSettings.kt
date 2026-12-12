@@ -197,6 +197,9 @@ enum class SongSort {
     TITLE_DESC,
     DATE_ADDED_ASC,
     DATE_ADDED_DESC,
+
+    /** Grouped by the first artist's main genre, the biggest group first. */
+    GENRE,
 }
 
 /**

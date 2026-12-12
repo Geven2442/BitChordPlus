@@ -878,6 +878,7 @@
     <string name="sort_date_added_oldest">Date added (oldest first)</string>
     <string name="sort_date_added_toggle">Date added</string>
     <string name="sort_date_modified">Date modified (newest first)</string>
+    <string name="sort_genre">By genre</string>
     <string name="sort_default">Default order</string>
     <string name="sort_track_number">Track number</string>
     <string name="sort_library">Sort</string>

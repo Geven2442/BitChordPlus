@@ -132,6 +132,8 @@ import com.music.bitchord.data.LocalGroups
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.matchesSearch
 import com.music.bitchord.data.sortedForLibrary
+import com.music.bitchord.data.stats.ArtistFacts
+import com.music.bitchord.data.stats.SongGenres
 import com.music.bitchord.data.useTrackTags
 import com.music.bitchord.ui.components.CoverPlaceholder
 import com.music.bitchord.data.canvas.AppleArtistArt
@@ -381,7 +383,16 @@ fun DetailScreen(
     // A folder keeps its own sort — the one its top bar menu sets — rather
     // than the per-page one a release takes.
     val folderSort = folder?.sort
-    val songs = remember(rawSongs, songSort, folderSort) {
+    // A genre sort fills in as Last.fm answers, so it re-sorts on each one.
+    val artistRevision by ArtistFacts.revision.collectAsStateWithLifecycle()
+    val songRevision by SongGenres.revision.collectAsStateWithLifecycle()
+    val genreRevision = artistRevision + songRevision
+    if (songSort == SongSort.GENRE) {
+        LaunchedEffect(rawSongs) {
+            SongGenres.lookUp(rawSongs)
+        }
+    }
+    val songs = remember(rawSongs, songSort, folderSort, if (songSort == SongSort.GENRE) genreRevision else 0) {
         // An artist's own sort belongs to its whole-song page alone, so Play and
         // the Top songs pager keep the order the artist page came in.
         if (folderSort != null) rawSongs.sortedForLibrary(folderSort)
@@ -1321,8 +1332,27 @@ private fun DetailSearchField(
     }
 }
 
+/**
+ * Songs grouped by genre: the main genre of the first credited artist, as
+ * [ArtistFacts] knows it. The biggest group leads, rows keep their own order
+ * inside a group, and songs whose artist has no known genre follow at the end.
+ */
+internal fun List<Song>.sortedByGenre(): List<Song> {
+    fun genreOf(song: Song): String? = SongGenres.genreOf(song)
+    val withGenre = map { it to genreOf(it) }
+    val size = withGenre.mapNotNull { it.second }.groupingBy { it }.eachCount()
+    return withIndex()
+        .sortedWith(
+            compareBy<IndexedValue<Song>> { v -> withGenre[v.index].second?.let { -size.getValue(it) } ?: 1 }
+                .thenBy { v -> withGenre[v.index].second ?: "\uFFFF" }
+                .thenBy { it.index },
+        )
+        .map { it.value }
+}
+
 internal fun List<Song>.sortedForDetail(sort: SongSort): List<Song> = when (sort) {
     SongSort.DEFAULT -> this
+    SongSort.GENRE -> sortedByGenre()
     // Untagged rows go after the tagged ones, in the order they already had,
     // rather than interleaving at the head; a page with no tags at all is
     // left exactly as it came.
