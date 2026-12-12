@@ -9132,7 +9132,7 @@ class PlaybackService : MediaLibraryService() {
      * Best effort: any failure just leaves the song to be translated when it plays.
      */
     private suspend fun prefetchNextTranslation() {
-        if (!(AppSettings.phoneLyricsTranslation.value ||
+        if (!(AppSettings.lyricsViewMode.value == "translated" ||
                 (AppSettings.carLyrics.value && (AppSettings.carLyricsTranslation.value || AppSettings.carLyricsTranslationOnly.value)))
         ) return
         val next = withContext(Dispatchers.Main) {
@@ -9207,7 +9207,9 @@ class PlaybackService : MediaLibraryService() {
             val currentLine = lines.getOrNull(idx)
             if (currentLine != null && !currentLine.isGap && currentLine.text.isNotBlank()) {
                 val wantCar = AppSettings.carLyrics.value && (AppSettings.carLyricsTranslation.value || AppSettings.carLyricsTranslationOnly.value)
-                val wantPhone = AppSettings.phoneLyricsTranslation.value
+                // The status bar, lock screen and notification follow the player's own
+                // translate button, so turning translation off there turns it off here.
+                val wantPhone = AppSettings.lyricsViewMode.value == "translated"
                 if (wantCar || wantPhone) {
                     carTranslated = carTranslationFor(lines, currentSong.videoId, idx, currentLine)
                 }
@@ -9245,7 +9247,7 @@ class PlaybackService : MediaLibraryService() {
                 else -> originalLine
             }
         } else null
-        val surfacesKey = "${AppSettings.carLyricsOnTitle.value}|${AppSettings.carLyricsTranslation.value}|${AppSettings.carLyricsTranslationOnly.value}|${AppSettings.phoneLyricsTranslation.value}|${AppSettings.phoneLyrics.value}|${AppSettings.phoneLyricsOnTitle.value}|${AppSettings.phoneLyricsNewline.value}"
+        val surfacesKey = "${AppSettings.carLyricsOnTitle.value}|${AppSettings.carLyricsTranslation.value}|${AppSettings.carLyricsTranslationOnly.value}|${AppSettings.lyricsViewMode.value}|${AppSettings.phoneLyrics.value}|${AppSettings.phoneLyricsOnTitle.value}|${AppSettings.phoneLyricsNewline.value}"
         var announce = false
         if (newCarLine != carLyricLine || surfacesKey != lyricSurfacesKey) {
             carLyricLine = newCarLine

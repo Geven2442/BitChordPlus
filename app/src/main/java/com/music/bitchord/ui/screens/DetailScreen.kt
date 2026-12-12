@@ -388,10 +388,10 @@ fun DetailScreen(
     val songRevision by SongGenres.revision.collectAsStateWithLifecycle()
     val genreRevision = artistRevision + songRevision
     val genreProgress by SongGenres.progress.collectAsStateWithLifecycle()
-    if (songSort == SongSort.GENRE) {
-        LaunchedEffect(rawSongs) {
-            SongGenres.lookUp(rawSongs)
-        }
+    // Classified in the background as soon as a playlist is opened, not only once it is
+    // sorted by genre, so the sort finds its answers already waiting.
+    if (page.type == BrowseType.PLAYLIST || songSort == SongSort.GENRE) {
+        LaunchedEffect(rawSongs) { SongGenres.prefetch(rawSongs) }
     }
     val songs = remember(rawSongs, songSort, folderSort, if (songSort == SongSort.GENRE) genreRevision else 0) {
         // An artist's own sort belongs to its whole-song page alone, so Play and
@@ -801,9 +801,9 @@ fun DetailScreen(
                         }
                     }
                     if (songSort == SongSort.GENRE) {
-                        genreProgress?.let { (done, total) ->
+                        genreProgress?.takeIf { p -> rawSongs.any { it.videoId in p.ids } }?.let { p ->
                             item(key = "genre-progress") {
-                                GenreProgressBar(done = done, total = total, palette = palette)
+                                GenreProgressBar(done = p.done, total = p.total, palette = palette)
                             }
                         }
                     }

@@ -286,7 +286,6 @@ fun SettingsScreen(
     val carAutoLyricsOnTitle by AppSettings.carAutoLyricsOnTitle.collectAsStateWithLifecycle()
     val carLyricsTranslation by AppSettings.carLyricsTranslation.collectAsStateWithLifecycle()
     val carLyricsTranslationOnly by AppSettings.carLyricsTranslationOnly.collectAsStateWithLifecycle()
-    val phoneLyricsTranslation by AppSettings.phoneLyricsTranslation.collectAsStateWithLifecycle()
     val onDeviceTranslation by AppSettings.onDeviceTranslation.collectAsStateWithLifecycle()
     val phoneLyrics by AppSettings.phoneLyrics.collectAsStateWithLifecycle()
     val phoneLyricsOnTitle by AppSettings.phoneLyricsOnTitle.collectAsStateWithLifecycle()
@@ -1830,16 +1829,6 @@ fun SettingsScreen(
                             onClick = { AppSettings.setCarAutoLyricsOnTitle(!carAutoLyricsOnTitle) },
                         )
                     }
-                }
-                val phoneTranslationTitle = stringResource(R.string.phone_lyrics_translation)
-                row(phoneTranslationTitle, "lyrics", "status", "bar", "lock", "translation") {
-                    SettingsRow(
-                        icon = SfIcons.Language,
-                        title = phoneTranslationTitle,
-                        subtitle = stringResource(R.string.phone_lyrics_translation_subtitle),
-                        trailing = { IosSwitch(checked = phoneLyricsTranslation, onCheckedChange = AppSettings::setPhoneLyricsTranslation) },
-                        onClick = { AppSettings.setPhoneLyricsTranslation(!phoneLyricsTranslation) },
-                    )
                 }
                 if (carLyrics) {
                     val carTranslationTitle = stringResource(R.string.car_lyrics_translation)

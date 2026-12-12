@@ -11,6 +11,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -45,8 +47,35 @@ object SongGenres {
     @Volatile private var dirty = false
 
     /** How far a running lookup has got — songs done and songs to do — or null when none is running. */
-    private val _progress = MutableStateFlow<Pair<Int, Int>?>(null)
-    val progress: StateFlow<Pair<Int, Int>?> = _progress.asStateFlow()
+    data class Progress(val done: Int, val total: Int, val ids: Set<String>)
+
+    private val _progress = MutableStateFlow<Progress?>(null)
+    val progress: StateFlow<Progress?> = _progress.asStateFlow()
+
+    // Lookups run one list at a time, in the app's own scope, so one that was started by
+    // opening a playlist carries on after the page is left and is there when it is sorted.
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+    private val lock = kotlinx.coroutines.sync.Mutex()
+    private val queued = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Starts classifying [songs] in the background without waiting to be asked: opening a
+     * playlist calls this, so by the time it is sorted by genre the answers are already
+     * cached. Songs already known are skipped, and a list that is already queued or
+     * running is not queued twice.
+     */
+    fun prefetch(songs: List<Song>) {
+        if (!this::file.isInitialized || songs.isEmpty()) return
+        val key = songs.joinToString(",") { it.videoId }.hashCode().toString() + ":" + songs.size
+        if (!queued.add(key)) return
+        scope.launch {
+            try {
+                lock.withLock { lookUp(songs) }
+            } finally {
+                queued.remove(key)
+            }
+        }
+    }
 
     fun init(context: Context) {
         file = File(context.filesDir, FILE_NAME)
@@ -91,10 +120,11 @@ object SongGenres {
         val retryAfter = TimeUnit.DAYS.toMillis(RETRY_DAYS)
         val now = { System.currentTimeMillis() }
         val todo = songs.distinctBy { it.videoId }
+        val todoIds = todo.mapTo(HashSet()) { it.videoId }
         var done = 0
         try {
             for (song in todo) {
-                _progress.value = done to todo.size
+                _progress.value = Progress(done, todo.size, todoIds)
                 done++
                 val entry = known[song.videoId]
                 val stamp = entry?.substringBefore('|')?.toLongOrNull() ?: 0L
