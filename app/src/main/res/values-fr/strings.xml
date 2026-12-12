@@ -1626,4 +1626,5 @@
     <string name="replay_year_mute">Couper le son de la story</string>
     <string name="replay_year_unmute">Réactiver le son de la story</string>
     <string name="sort_genre">Par genre</string>
+    <string name="genre_sorting_progress">Tri par genre… %1$d/%2$d</string>
 </resources>

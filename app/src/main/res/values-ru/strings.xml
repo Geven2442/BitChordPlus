@@ -1664,4 +1664,5 @@
     <string name="replay_year_mute">Выключить звук истории</string>
     <string name="replay_year_unmute">Включить звук истории</string>
     <string name="sort_genre">По жанру</string>
+    <string name="genre_sorting_progress">Сортировка по жанру… %1$d/%2$d</string>
 </resources>

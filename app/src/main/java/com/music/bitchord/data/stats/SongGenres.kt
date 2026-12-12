@@ -44,6 +44,10 @@ object SongGenres {
     val revision: StateFlow<Int> = _revision.asStateFlow()
     @Volatile private var dirty = false
 
+    /** How far a running lookup has got — songs done and songs to do — or null when none is running. */
+    private val _progress = MutableStateFlow<Pair<Int, Int>?>(null)
+    val progress: StateFlow<Pair<Int, Int>?> = _progress.asStateFlow()
+
     fun init(context: Context) {
         file = File(context.filesDir, FILE_NAME)
         runCatching {
@@ -86,8 +90,12 @@ object SongGenres {
         if (!this::file.isInitialized) return
         val retryAfter = TimeUnit.DAYS.toMillis(RETRY_DAYS)
         val now = { System.currentTimeMillis() }
+        val todo = songs.distinctBy { it.videoId }
+        var done = 0
         try {
-            for (song in songs.distinctBy { it.videoId }) {
+            for (song in todo) {
+                _progress.value = done to todo.size
+                done++
                 val entry = known[song.videoId]
                 val stamp = entry?.substringBefore('|')?.toLongOrNull() ?: 0L
                 val hasGenre = entry?.substringAfter('|', "")?.isNotEmpty() == true
@@ -110,6 +118,7 @@ object SongGenres {
             }
             ArtistFacts.lookUpGenres(songs.mapNotNull { leadArtist(it) })
         } finally {
+            _progress.value = null
             save()
         }
     }

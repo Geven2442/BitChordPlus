@@ -1591,4 +1591,5 @@
     <string name="replay_year_mute">Bisukan cerita</string>
     <string name="replay_year_unmute">Bunyikan cerita</string>
     <string name="sort_genre">Menurut genre</string>
+    <string name="genre_sorting_progress">Mengurutkan menurut genre… %1$d/%2$d</string>
 </resources>

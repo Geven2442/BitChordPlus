@@ -1620,4 +1620,5 @@
     <string name="replay_year_mute">स्टोरी म्यूट करें</string>
     <string name="replay_year_unmute">स्टोरी अनम्यूट करें</string>
     <string name="sort_genre">शैली के अनुसार</string>
+    <string name="genre_sorting_progress">शैली के अनुसार क्रमबद्ध हो रहा है… %1$d/%2$d</string>
 </resources>

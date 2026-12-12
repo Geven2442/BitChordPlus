@@ -1591,4 +1591,5 @@
     <string name="replay_year_mute">将故事静音</string>
     <string name="replay_year_unmute">取消故事静音</string>
     <string name="sort_genre">按类型分组</string>
+    <string name="genre_sorting_progress">正在按类型分类… %1$d/%2$d</string>
 </resources>

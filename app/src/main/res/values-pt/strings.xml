@@ -1630,4 +1630,5 @@
     <string name="replay_year_mute">Silenciar a história</string>
     <string name="replay_year_unmute">Ativar o som da história</string>
     <string name="sort_genre">Por gênero</string>
+    <string name="genre_sorting_progress">Ordenando por gênero… %1$d/%2$d</string>
 </resources>

@@ -1672,4 +1672,5 @@
     <string name="replay_year_mute">Wycisz historię</string>
     <string name="replay_year_unmute">Włącz dźwięk historii</string>
     <string name="sort_genre">Według gatunku</string>
+    <string name="genre_sorting_progress">Sortowanie według gatunku… %1$d/%2$d</string>
 </resources>

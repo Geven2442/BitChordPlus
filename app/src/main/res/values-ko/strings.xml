@@ -1467,4 +1467,5 @@
     <string name="replay_year_mute">스토리 음소거</string>
     <string name="replay_year_unmute">스토리 음소거 해제</string>
     <string name="sort_genre">장르별</string>
+    <string name="genre_sorting_progress">장르별로 분류 중… %1$d/%2$d</string>
 </resources>

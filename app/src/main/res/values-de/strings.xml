@@ -1620,4 +1620,5 @@
     <string name="replay_year_mute">Story stummschalten</string>
     <string name="replay_year_unmute">Story-Ton einschalten</string>
     <string name="sort_genre">Nach Genre</string>
+    <string name="genre_sorting_progress">Nach Genre sortieren… %1$d/%2$d</string>
 </resources>

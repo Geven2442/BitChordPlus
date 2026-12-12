@@ -387,6 +387,7 @@ fun DetailScreen(
     val artistRevision by ArtistFacts.revision.collectAsStateWithLifecycle()
     val songRevision by SongGenres.revision.collectAsStateWithLifecycle()
     val genreRevision = artistRevision + songRevision
+    val genreProgress by SongGenres.progress.collectAsStateWithLifecycle()
     if (songSort == SongSort.GENRE) {
         LaunchedEffect(rawSongs) {
             SongGenres.lookUp(rawSongs)
@@ -799,9 +800,28 @@ fun DetailScreen(
                             MessageState(stringResource(R.string.nothing_matches, query))
                         }
                     }
+                    if (songSort == SongSort.GENRE) {
+                        genreProgress?.let { (done, total) ->
+                            item(key = "genre-progress") {
+                                GenreProgressBar(done = done, total = total, palette = palette)
+                            }
+                        }
+                    }
+                    // A genre sort moves rows as answers arrive, so there a row is
+                    // known by its song (and which copy of it) rather than by its
+                    // position, which is what lets it slide to its new place.
+                    val rowKeys = if (songSort == SongSort.GENRE) {
+                        val seen = HashMap<String, Int>()
+                        matches.map { e ->
+                            val n = seen.merge(e.value.videoId, 1, Int::plus)
+                            "g_${e.value.videoId}_$n"
+                        }
+                    } else {
+                        null
+                    }
                     itemsIndexed(
                         items = matches,
-                        key = { _, entry -> "${entry.index}_${entry.value.videoId}" },
+                        key = { position, entry -> rowKeys?.get(position) ?: "${entry.index}_${entry.value.videoId}" },
                     ) { position, entry ->
                         val song = entry.value
                         val isCurrent = isCurrentRow(song)
@@ -811,6 +831,7 @@ fun DetailScreen(
                             } else {
                                 song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
                             },
+                            modifier = if (songSort == SongSort.GENRE) Modifier.animateItem() else Modifier,
                             onClick = {
                                 onSongClick(queue, position)
                             },
@@ -2661,5 +2682,37 @@ private fun List<Song>.playtime(): String? {
         minutes <= 0 -> null
         minutes < 60 -> stringResource(R.string.minutes_short, minutes.toInt())
         else -> stringResource(R.string.hours_minutes_short, (minutes / 60).toInt(), (minutes % 60).toInt())
+    }
+}
+
+
+/** The strip above a playlist while its songs are being sorted into genres. */
+@Composable
+private fun GenreProgressBar(done: Int, total: Int, palette: ArtworkPalette) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = palette.accent,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(R.string.genre_sorting_progress, done.coerceAtMost(total), total),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onBackgroundVariant,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { if (total == 0) 0f else done.coerceAtMost(total).toFloat() / total },
+            modifier = Modifier.fillMaxWidth(),
+            color = palette.accent,
+            trackColor = palette.divider,
+        )
     }
 }
