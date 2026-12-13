@@ -2443,6 +2443,9 @@ class PlaybackService : MediaLibraryService() {
     /** Android Auto / Automotive controllers currently connected to the session. */
     private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
 
+    /** Which button set the session was last given, so a change of car state republishes it. */
+    private var lastCarLayout: Boolean? = null
+
     /**
      * Pushes the current button state to every surface: Favorite/Shuffle on
      * the phone, plus Radio/Revert while a car is connected.
@@ -2457,7 +2460,14 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun refreshCustomLayouts() {
         val session = mediaSession ?: return
-        val buttons = if (carControllers.isEmpty()) notificationButtons() else carButtons()
+        // Android Auto often reaches the session through the legacy MediaBrowser
+        // API, whose controller isn't recognised as a car one, so carControllers
+        // stays empty even with the car connected. The phone's car UI mode is the
+        // dependable signal (see [carConnected]); without this the globe,
+        // swap-lines, Radio and Revert buttons were never offered to the car.
+        val inCar = carControllers.isNotEmpty() || carConnected()
+        lastCarLayout = inCar
+        val buttons = if (inCar) carButtons() else notificationButtons()
         session.setCustomLayout(buttons)
         // The broadcast reaches the notification controller and the platform
         // session too, but only this per-controller call republishes the
@@ -9196,6 +9206,8 @@ class PlaybackService : MediaLibraryService() {
     private fun updateLyricSubtitle() {
         val exoPlayer = player ?: return
         val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
+        // Car mode can switch on after Android Auto has connected.
+        if (lastCarLayout != (carControllers.isNotEmpty() || carConnected())) refreshCustomLayouts()
         val lines = serviceLyrics
         // A little ahead of the clock: the notification, lock screen and Now Bar
         // lag behind a metadata change, so the line is sent early.
@@ -10062,6 +10074,11 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
+            if (!session.isAutoCompanionController(controller) && !session.isAutomotiveController(controller) &&
+                carConnected() && lastCarLayout != true
+            ) {
+                refreshCustomLayouts()
+            }
             if (session.isAutoCompanionController(controller) || session.isAutomotiveController(controller)) {
                 carControllers += controller
                 // Joining a car puts the lyric on the title line by itself, unless
@@ -10076,7 +10093,9 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
-            if (carControllers.remove(controller)) refreshCustomLayouts()
+            if (carControllers.remove(controller) || lastCarLayout != (carControllers.isNotEmpty() || carConnected())) {
+                refreshCustomLayouts()
+            }
         }
 
         override fun onCustomCommand(

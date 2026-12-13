@@ -49,7 +49,11 @@ data class CanvasArtwork(
      * for most of a session.
      */
     fun matches(wantTitle: String, wantArtist: String, wantAlbum: String?): Boolean {
-        val titleOk = title == null || wantTitle.isBlank() || sameCanvasName(title, wantTitle)
+        // A store often names the same song with an edition tag the other side lacks —
+        // "Blank Space" against "Blank Space (Taylor's Version)" — so a title that
+        // differs only by such a tag is still the same song.
+        val titleOk = title == null || wantTitle.isBlank() || sameCanvasName(title, wantTitle) ||
+            sameCanvasName(title.withoutEdition(), wantTitle.withoutEdition())
 
         val titleArtists = splitCanvasArtists(wantArtist)
         val ourArtists = splitCanvasArtists(artist.orEmpty())
@@ -57,8 +61,10 @@ data class CanvasArtwork(
             (titleArtists.isNotEmpty() && ourArtists.isNotEmpty() &&
                 titleArtists.all { want -> ourArtists.any { sameCanvasName(it, want) } })
 
+        // Likewise "1989 (Deluxe)" against "1989 (Taylor's Version)": same record, other edition.
         val albumOk = album.isNullOrBlank() || wantAlbum.isNullOrBlank() ||
-            sameCanvasRelease(album, wantAlbum)
+            sameCanvasRelease(album, wantAlbum) ||
+            sameCanvasRelease(album.withoutEdition(), wantAlbum.withoutEdition())
 
         return titleOk && artistOk && albumOk
     }
@@ -148,6 +154,21 @@ fun sameCanvasRelease(a: String, b: String): Boolean =
 /** [splitArtists] that keeps names written in any script. */
 fun splitCanvasArtists(raw: String): List<String> =
     raw.split(ARTIST_SEPARATORS).map { it.trim() }.filter { it.canvasKey().isNotEmpty() }
+
+/**
+ * Takes a trailing edition tag off a title or release name: "(Deluxe)", "(Deluxe Edition)",
+ * "(Taylor's Version)", "(Remastered 2011)", "[Expanded]" and the like. Names with no such tag
+ * come back untouched, and an empty result falls back to the original.
+ */
+fun String.withoutEdition(): String {
+    val stripped = EDITION_SUFFIX.replace(trim(), "").trim()
+    return stripped.ifEmpty { this }
+}
+
+private val EDITION_SUFFIX = Regex(
+    "\\s*[(\\[\\-\u2013\u2014]\\s*(?:[^()\\[\\]]*\\b(?:version|deluxe|edition|remaster(?:ed)?|expanded|anniversary|bonus|special|explicit|clean|mono|stereo)\\b[^()\\[\\]]*)\\s*[)\\]]?\\s*$",
+    RegexOption.IGNORE_CASE,
+)
 
 fun String.withoutReleaseType(): String = RELEASE_TYPE_SUFFIX.replace(trim(), "")
 
