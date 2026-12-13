@@ -1014,12 +1014,40 @@ class PlaybackService : MediaLibraryService() {
      * arrive without their package name, so the phone's car UI mode (which
      * Android Auto always turns on) is the dependable signal.
      */
+    /** Set when the phone leaves car mode; cleared when a car shows up again. */
+    @Volatile private var carModeExited = false
+
+    /** Hears the phone enter or leave car mode, so the buttons follow even while paused. */
+    private val carModeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                android.app.UiModeManager.ACTION_EXIT_CAR_MODE -> {
+                    carModeExited = true
+                    carControllers.clear()
+                }
+                android.app.UiModeManager.ACTION_ENTER_CAR_MODE -> carModeExited = false
+                else -> return
+            }
+            // The mode itself can settle a moment after the broadcast.
+            scope.launch(Dispatchers.Main) {
+                refreshCustomLayouts()
+                delay(1500)
+                refreshCustomLayouts()
+            }
+        }
+    }
+
     private fun carConnected(): Boolean {
         val carMode = runCatching {
             getSystemService(android.app.UiModeManager::class.java)?.currentModeType ==
                 android.content.res.Configuration.UI_MODE_TYPE_CAR
         }.getOrDefault(false)
         if (carMode) return true
+        // Android Auto's process often stays bound to the session for a while
+        // after the car is unplugged, so once the phone has left car mode its
+        // lingering controller no longer counts — otherwise the phone kept the
+        // car's buttons (globe first, no Shuffle) after driving.
+        if (carModeExited) return false
         return mediaSession?.connectedControllers?.any {
             it.packageName.contains("gearhead") || it.packageName.contains("projection")
         } == true
@@ -1487,6 +1515,24 @@ class PlaybackService : MediaLibraryService() {
         // dead, a whole song before the queue reaches it. Handing that over
         // here is what lets the stand-in be in place by then.
         AudioCache.onUnplayableAhead = { id -> scope.launch { rescueUpcoming(id) } }
+
+        // Starting outside car mode, a still-bound Android Auto process is a leftover
+        // from the last drive; the enter-car-mode broadcast clears this.
+        carModeExited = runCatching {
+            getSystemService(android.app.UiModeManager::class.java)?.currentModeType !=
+                android.content.res.Configuration.UI_MODE_TYPE_CAR
+        }.getOrDefault(false)
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                carModeReceiver,
+                android.content.IntentFilter().apply {
+                    addAction(android.app.UiModeManager.ACTION_ENTER_CAR_MODE)
+                    addAction(android.app.UiModeManager.ACTION_EXIT_CAR_MODE)
+                },
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
 
         if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
             com.music.bitchord.data.innertube.Innertube.cookie = com.music.bitchord.auth.AuthStore(this).cookie
@@ -8980,6 +9026,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(carModeReceiver) }
         AudioCache.onUnplayableAhead = null
         statusBarLyrics.cancel()
         crossfade?.cancelAutoMixVisual()
@@ -10080,6 +10127,7 @@ class PlaybackService : MediaLibraryService() {
                 refreshCustomLayouts()
             }
             if (session.isAutoCompanionController(controller) || session.isAutomotiveController(controller)) {
+                carModeExited = false
                 carControllers += controller
                 // Joining a car puts the lyric on the title line by itself, unless
                 // the user turned that off. It can still be flipped from the car.
