@@ -1185,8 +1185,57 @@ object YtMusicRepository {
      * their complete discography.
      */
     suspend fun artistPage(browseId: String): Result<ArtistPage> = call("artist:$browseId") {
+        val own = loadArtistPage(browseId)
+        // Some artists exist twice on YouTube Music: the real artist page, and
+        // a bare channel page under almost the same name ("高爾宣 OSN" and
+        // "高爾宣") with no Songs list of its own, which the songs search then
+        // fills with the handful of tracks credited to it. Opening the bare one
+        // showed five songs for an artist with a whole catalogue. When this is
+        // that page, the artist's real page is read as well and takes over.
+        if (own.moreSongsBrowseId != null) return@call own
+        val name = own.name ?: return@call own
+        val siblingId = findFullerArtist(browseId, name) ?: return@call own
+        val full = runCatching { loadArtistPage(siblingId) }.getOrNull() ?: return@call own
+        if (full.moreSongsBrowseId == null && full.songs.size <= own.songs.size) return@call own
+        val held = ArrayList(full.songs)
+        for (song in own.songs) {
+            if (held.none { it.videoId == song.videoId || QueueBuilder.isSameRecording(it, song) }) held += song
+        }
+        full.copy(songs = held)
+    }
+
+    /**
+     * The same artist's real page, for one that is only a bare channel: an
+     * artist result whose name is this one's with a short Latin tag after it
+     * ("OSN"), or this name with a tag the other lacks. A namesake with a
+     * different name never matches, and nothing is returned when search fails.
+     */
+    private suspend fun findFullerArtist(browseId: String, name: String): String? {
+        val mine = normalizedArtistName(name)
+        if (mine.isEmpty()) return null
+        return runCatching {
+            searchPage(name, SearchFilter.ARTISTS).getOrNull()?.rows.orEmpty()
+                .asSequence()
+                .filterIsInstance<SearchResult.Browse>()
+                .map { it.item }
+                .filter { it.type == BrowseType.ARTIST && it.browseId != browseId && it.browseId.startsWith("UC") }
+                .firstOrNull { sameArtistWithTag(mine, normalizedArtistName(it.title)) }
+                ?.browseId
+        }.getOrNull()
+    }
+
+    /** True for "高爾宣" vs "高爾宣 osn": one name is the other plus a short Latin tag. */
+    private fun sameArtistWithTag(a: String, b: String): Boolean {
+        if (a == b) return false
+        val (short, long) = if (a.length <= b.length) a to b else b to a
+        if (!long.startsWith(short)) return false
+        val tag = long.removePrefix(short).trim()
+        return tag.length in 2..12 && tag.all { it.isLetterOrDigit() && it.code < 128 || it == ' ' }
+    }
+
+    private suspend fun loadArtistPage(browseId: String): ArtistPage {
         val page = InnertubeParser.parseArtistPage(Innertube.browse(browseId))
-        coroutineScope {
+        return coroutineScope {
             val fullSongsDeferred = async {
                 page.moreSongsBrowseId?.let { playlistId ->
                     runCatching { songsPaged(playlistId) }.getOrNull()
