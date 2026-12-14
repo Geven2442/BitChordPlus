@@ -25,8 +25,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
@@ -65,6 +71,24 @@ fun SearchField(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    // The field keeps its own selection. Given only a String, Compose leaves the
+    // caret where it was when the text is replaced from outside, so tapping a
+    // suggestion's arrow turned "ba" into "BABYMONSTER" with the caret still
+    // after "BA". Text that arrives from outside now puts the caret at its end,
+    // where the user carries on typing; text the user typed is left alone.
+    var fieldValue by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    // What this field has itself reported and not yet seen come back through
+    // [query]. The echo of a keystroke can arrive a frame late, after the next
+    // keystroke, and must not be mistaken for an outside change.
+    val sent = remember { ArrayDeque<String>() }
+    LaunchedEffect(query) {
+        val echo = sent.indexOf(query)
+        if (echo >= 0) {
+            repeat(echo + 1) { sent.removeFirst() }
+            return@LaunchedEffect
+        }
+        if (fieldValue.text != query) fieldValue = TextFieldValue(query, TextRange(query.length))
+    }
     // Both ways of saying "search this" do the same two things, so they're
     // written once here rather than twice.
     val submit = {
@@ -118,8 +142,15 @@ fun SearchField(
                 )
             }
             BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
+                value = fieldValue,
+                onValueChange = { next ->
+                    val edited = next.text != fieldValue.text
+                    fieldValue = next
+                    if (edited) {
+                        sent.addLast(next.text)
+                        onQueryChange(next.text)
+                    }
+                },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onBackground,
