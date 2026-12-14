@@ -286,9 +286,14 @@ fun SearchScreen(
                         suggestions = suggestions,
                         matchingHistory = history,
                         query = query,
+                        // While typing, a past row is shown as a clock + text like
+                        // any other completion, so tapping it searches that text.
+                        // It used to play a song or open an album/artist instead,
+                        // which from the suggestion list looked like nothing had
+                        // happened: the keyboard and list stayed put. Those direct
+                        // shortcuts are still in the recent list with their art.
                         onHistoryClick = { entity ->
-                            if (entity.id.startsWith("q:")) onSuggestionClick(entity.title)
-                            else onHistoryClick(entity)
+                            onSuggestionClick(entity.title)
                             focusManager.clearFocus()
                         },
                         // Picking one is done typing, so the keyboard comes down
