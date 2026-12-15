@@ -1592,4 +1592,22 @@
     <string name="replay_year_mute">將故事靜音</string>
     <string name="replay_year_unmute">取消故事靜音</string>
     <string name="genre_sorting_progress">正在依類型分類… %1$d/%2$d</string>
+
+    <!-- Claude connector -->
+    <string name="claude_connector">Claude 連接器</string>
+    <string name="claude_connector_off">已關閉。讓 Claude 幫你在這支手機上放歌、找歌</string>
+    <string name="claude_connector_live">已連線，Claude 可以控制播放</string>
+    <string name="claude_connector_connecting">連線中…</string>
+    <string name="claude_connector_unreachable">連不上伺服器，正在重試</string>
+    <string name="claude_connector_bad_token">伺服器不接受這個裝置權杖</string>
+    <string name="claude_connector_replaced">另一台裝置已經連上連接器</string>
+    <string name="claude_connector_storage_unavailable">這支手機的安全儲存區無法使用，所以不能保存權杖</string>
+    <string name="claude_connector_explainer">把這支手機接到你自己的連接器伺服器，Claude 就能在這裡播放、加入佇列和找歌。網址和 DEVICE_TOKEN 在伺服器的 .env 裡。</string>
+    <string name="claude_connector_server">伺服器網址</string>
+    <string name="claude_connector_token">裝置權杖</string>
+    <string name="claude_connector_token_saved">已儲存，留空就沿用</string>
+    <string name="claude_connector_enable">連線</string>
+    <string name="claude_connector_bad_url">網址要以 https:// 開頭</string>
+    <string name="claude_connector_short_token">權杖太短了，請貼上完整的 DEVICE_TOKEN</string>
+    <string name="claude_connector_forget">移除網址和權杖</string>
 </resources>

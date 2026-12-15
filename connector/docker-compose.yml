@@ -1,0 +1,36 @@
+# BitChord+ connector: the MCP server plus Caddy for HTTPS.
+# Both use the host's network so Caddy sees each caller's real IP address,
+# which the /mcp allowlist in the Caddyfile depends on.
+services:
+  connector:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    environment:
+      HOST: 127.0.0.1
+      PORT: "8080"
+      FORWARDED_ALLOW_IPS: 127.0.0.1
+    volumes:
+      - connector-data:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    network_mode: host
+    # Only what the Caddyfile needs; the GitHub secret and device token stay
+    # with the connector.
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env}
+      MCP_ALLOWED_IPS: ${MCP_ALLOWED_IPS:-160.79.104.0/21 153.61.208.0/20}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - connector
+
+volumes:
+  connector-data:
+  caddy-data:
+  caddy-config:

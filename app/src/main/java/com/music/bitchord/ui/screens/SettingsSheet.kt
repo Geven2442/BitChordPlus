@@ -400,6 +400,7 @@ fun SettingsScreen(
     // Read here so the row can say "In a party · ABC123" rather than making
     // somebody open the screen to find out whether they are still in one.
     val party by ListenTogether.state.collectAsStateWithLifecycle()
+    val claudeLink by com.music.bitchord.data.connector.ClaudeLink.state.collectAsStateWithLifecycle()
 
     // Filters the rows below — see [SettingsSearch]. Blank shows everything,
     // exactly as if the field weren't there.
@@ -477,6 +478,7 @@ fun SettingsScreen(
         }
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
+    var showClaudeConnectorDialog by remember { mutableStateOf(false) }
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     val scrobbleScope = rememberCoroutineScope()
 
@@ -568,6 +570,17 @@ fun SettingsScreen(
                         } ?: stringResource(R.string.listen_together_subtitle),
                         badge = party.members.size.takeIf { party.inParty && it > 1 }?.toString(),
                         onClick = onListenTogether,
+                    )
+                }
+                // Next to Listen Together: both hand the player to someone else,
+                // and this one is just as off until it's set up.
+                val claudeConnectorTitle = stringResource(R.string.claude_connector)
+                row(claudeConnectorTitle, "claude", "ai", "connector", "mcp", "remote") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = claudeConnectorTitle,
+                        subtitle = claudeConnectorSubtitle(claudeLink),
+                        onClick = { showClaudeConnectorDialog = true },
                     )
                 }
             }
@@ -2684,6 +2697,10 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+
+    if (showClaudeConnectorDialog) {
+        ClaudeConnectorDialog(onDismiss = { showClaudeConnectorDialog = false })
     }
 
     if (showLastfmLoginDialog) {

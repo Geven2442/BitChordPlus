@@ -1500,4 +1500,22 @@
     <string name="replay_year_mute">Mute the story</string>
     <string name="replay_year_unmute">Unmute the story</string>
     <string name="genre_sorting_progress">Sorting by genre… %1$d/%2$d</string>
+
+    <!-- Claude connector -->
+    <string name="claude_connector">Claude connector</string>
+    <string name="claude_connector_off">Off. Let Claude play and find music on this phone</string>
+    <string name="claude_connector_live">Connected. Claude can control playback</string>
+    <string name="claude_connector_connecting">Connecting…</string>
+    <string name="claude_connector_unreachable">Can\'t reach the server. Retrying</string>
+    <string name="claude_connector_bad_token">The server didn\'t accept this device token</string>
+    <string name="claude_connector_replaced">Another device is connected to the connector</string>
+    <string name="claude_connector_storage_unavailable">This phone\'s secure storage isn\'t available, so the token can\'t be saved</string>
+    <string name="claude_connector_explainer">Links this phone to your own connector server, so Claude can play, queue and find music here. Use the address and DEVICE_TOKEN from the server\'s .env.</string>
+    <string name="claude_connector_server">Server address</string>
+    <string name="claude_connector_token">Device token</string>
+    <string name="claude_connector_token_saved">Saved. Leave empty to keep it</string>
+    <string name="claude_connector_enable">Connect</string>
+    <string name="claude_connector_bad_url">The address has to start with https://</string>
+    <string name="claude_connector_short_token">That token is too short. Paste the whole DEVICE_TOKEN</string>
+    <string name="claude_connector_forget">Remove address and token</string>
 </resources>

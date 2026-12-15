@@ -1,0 +1,19 @@
+# Caddy gets and renews the HTTPS certificate for PUBLIC_HOST by itself.
+# The router has to forward ports 80 and 443 to this machine.
+{$PUBLIC_HOST} {
+
+	# No compression: MCP answers can be a live event stream, which must not be held back.
+
+	# Only Anthropic's servers may call the MCP endpoint. The ranges are the
+	# outbound ones on https://platform.claude.com/docs/en/api/ip-addresses ;
+	# check that page if Claude suddenly gets 403s.
+	# The sign-in pages (/authorize, /auth/callback) stay open, because your
+	# own browser opens those.
+	@mcp_outsider {
+		path /mcp /mcp/*
+		not remote_ip {$MCP_ALLOWED_IPS:160.79.104.0/21 153.61.208.0/20}
+	}
+	respond @mcp_outsider 403
+
+	reverse_proxy 127.0.0.1:8080
+}

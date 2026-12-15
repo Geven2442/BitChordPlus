@@ -11,6 +11,7 @@ Base: upstream `kushagrasinghx/BitChord` tag v1.10. Version name is `<upstream>-
 - Settings: original queue logic (played "play next" removed) and keep-queued-on-new-play toggles; Android Auto lyric translation (carLyricsTranslation)
 - Lyrics outside the app: StatusBarLyrics.kt (Live Update), CarLyricsMetadata.kt + PlaybackService (car/lock screen/notification lines), settings rows in SettingsSheet
 - Native build offline via local.properties oboe.dir / libusb.dir
+- Claude connector: `connector/` (Python MCP server, runs on the home server) + app side data/connector/ClaudeLink.kt (outbound socket) and ConnectorCommands.kt (the 17 commands), ClaudeConnectorDialog.kt, one row in SettingsSheet after Listen Together, ClaudeLink.init in BitChordApplication, `claude_connector*` strings (en, zh-rTW, b+zh+Hant)
 
 ## Merging a new upstream release
     git fetch origin --tags

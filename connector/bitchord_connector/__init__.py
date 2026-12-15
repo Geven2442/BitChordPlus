@@ -1,0 +1,1 @@
+"""BitChord+ connector for Claude."""

@@ -170,6 +170,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // and the clock offset are not restored — both are re-established on
         // the next connect, which is the only way to be sure they are current.
         ListenTogether.init(this)
+        // The Claude connector, if the owner set it up; off and silent otherwise.
+        com.music.bitchord.data.connector.ClaudeLink.init(this)
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
