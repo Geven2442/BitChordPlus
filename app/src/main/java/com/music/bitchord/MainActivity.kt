@@ -3109,6 +3109,10 @@ private fun BitChordApp(
         // Everything a page's menu floats over, and so what [pageBackdrop]
         // takes its still of; the menus themselves are drawn outside it. On the
         // window's background, which the pages don't paint: see `paintBackdrop`.
+        // In a scope of its own, which is also a method of its own: inline as Row
+        // and Box are, this page area inlined into BitChordApp put its bytecode
+        // past the JVM's 64KB method limit ("Method too large") under Kotlin 2.4.
+        Isolated {
         Row(
             Modifier
                 .fillMaxSize()
@@ -4620,6 +4624,7 @@ private fun BitChordApp(
                 }
             }
 
+        }
         }
 
         val playerRaised = showNowPlaying && playerSong != null
