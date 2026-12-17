@@ -526,14 +526,21 @@ object AppUpdateChecker {
      * the tag it was testing toward. Without this, a beta and the release it
      * matches compare equal and testers never get nudged onto the real build.
      */
-    private fun isNewer(latest: String, current: String): Boolean {
-        val l = parseVersion(latest)
-        val c = parseVersion(current)
+    internal fun isNewer(latest: String, current: String): Boolean {
+        // Older BitChord+ builds were "<upstream version>-plusN": that already
+        // contains the upstream release, so it is not a pre-release of it, and
+        // N orders those builds against each other.
+        val plusRe = Regex("-plus(\\d*)$")
+        val lPlus = plusRe.find(latest)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val cPlus = plusRe.find(current)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val l = parseVersion(latest.replace(plusRe, ""))
+        val c = parseVersion(current.replace(plusRe, ""))
         for (i in 0 until maxOf(l.parts.size, c.parts.size)) {
             val a = l.parts.getOrElse(i) { 0 }
             val b = c.parts.getOrElse(i) { 0 }
             if (a != b) return a > b
         }
+        if (lPlus != cPlus) return lPlus > cPlus
         return c.isPreRelease && !l.isPreRelease
     }
 }
