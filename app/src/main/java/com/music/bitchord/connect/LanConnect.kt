@@ -381,6 +381,14 @@ object LanConnect {
         _enabled.value = true
         scope.launch {
             val started = listOf(ConnectProtocol.DEFAULT_PORT, 0).firstNotNullOfOrNull { candidate ->
+                // BitChord+ fork: the CIO engine binds its port on a coroutine of its own,
+                // where "Address already in use" escapes the runCatching below and takes
+                // the whole app down. Another app on the phone (the original BitChord, say)
+                // can hold the default port, so try it first and move on if it is taken.
+                if (candidate != 0 && !portFree(candidate)) {
+                    Log.w(TAG, "port $candidate is taken")
+                    return@firstNotNullOfOrNull null
+                }
                 runCatching {
                     embeddedServer(CIO, port = candidate, host = "0.0.0.0") {
                         install(WebSockets) {
@@ -409,6 +417,13 @@ object LanConnect {
             withContext(Dispatchers.Main) { registerNsd() }
         }
     }
+
+    private fun portFree(port: Int): Boolean = runCatching {
+        java.net.ServerSocket().use { socket ->
+            socket.reuseAddress = true
+            socket.bind(java.net.InetSocketAddress(port))
+        }
+    }.isSuccess
 
     private fun stop() {
         _enabled.value = false
