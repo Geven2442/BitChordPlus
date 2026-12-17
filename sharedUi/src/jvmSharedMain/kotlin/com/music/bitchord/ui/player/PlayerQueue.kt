@@ -768,6 +768,8 @@ internal fun InlineQueue(
                 }
                 var hasPreviousSection = useSourceHeaders || tracks.history.isNotEmpty()
                 for (section in QueueSection.entries) {
+                    // History is drawn above, as plain rows, so it has no section of its own here.
+                    if (section == QueueSection.HISTORY) continue
                     val visible = visibleHeadings.getValue(section)
                     queueHeadingItem("header-${section.name}", visible, reduceAnimation, hasPreviousSection,
                         visibility = standaloneVisibility[section]) {
