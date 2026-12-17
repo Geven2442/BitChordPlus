@@ -287,6 +287,14 @@ object AudioCache {
             .onFailure { legacy.deleteRecursively() }
     }
 
+    /**
+     * Bytes the song cache holds on disk right now, for Settings. Zero before
+     * [SimpleCache] is open. Call it off the main thread: the figure is read
+     * from the cache's own index, which a running download may be holding.
+     */
+    fun usedBytes(): Long =
+        if (::cache.isInitialized) runCatching { cache.cacheSpace }.getOrDefault(0L) else 0L
+
     /** Drops everything on disk. The listener asked; no grace period. */
     fun clear(onComplete: () -> Unit = {}) {
         cancel()

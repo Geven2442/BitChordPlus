@@ -99,6 +99,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -2168,6 +2171,17 @@ fun SettingsScreen(
             }
         }
 
+        // BitChord+: how much the two caches hold right now, shown on their clear rows so
+        // that "Clear" says what it will free. Re-read whenever the song cache changes.
+        val songCacheChanged by AudioCache.contentsChanged.collectAsState()
+        val songCacheUsed by produceState(0L, songCacheChanged) {
+            value = withContext(Dispatchers.IO) { AudioCache.usedBytes() }
+        }
+        val imageCacheUsed by produceState(0L, songCacheChanged) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { SingletonImageLoader.get(context).diskCache?.size ?: 0L }.getOrDefault(0L)
+            }
+        }
         val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
         // The slider's last stop, one step past the largest fixed size, is
         // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
@@ -2216,7 +2230,7 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.DeleteSweep,
                     title = clearSongCacheTitle,
-                    subtitle = stringResource(R.string.clear_song_cache_subtitle),
+                    subtitle = stringResource(R.string.clear_song_cache_subtitle) + " (${formatBytesUsed(songCacheUsed)})",
                     onClick = { confirmClearSongCache = true },
                 )
             }
@@ -2225,7 +2239,7 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.DeleteSweep,
                     title = clearImageCacheTitle,
-                    subtitle = stringResource(R.string.clear_image_cache_subtitle),
+                    subtitle = stringResource(R.string.clear_image_cache_subtitle) + " (${formatBytesUsed(imageCacheUsed)})",
                     onClick = {
                         val loader = SingletonImageLoader.get(context)
                         loader.memoryCache?.clear()
@@ -3003,6 +3017,16 @@ private const val CACHE_WARNING_MB = 2048
 private const val CACHE_UNLIMITED_STOP_MB = 10 * 1024 + 512
 
 /** "512 MB", "2 GB", "2.5 GB" — whichever reads more naturally at that size. */
+private fun formatBytesUsed(bytes: Long): String {
+    val mb = bytes / (1024f * 1024f)
+    return when {
+        bytes <= 0L -> "0 MB"
+        mb < 1f -> "<1 MB"
+        mb < 1024f -> "%.0f MB".format(Locale.ROOT, mb)
+        else -> "%.2f GB".format(Locale.ROOT, mb / 1024f)
+    }
+}
+
 private fun formatCacheSize(mb: Int): String {
     if (mb < 1024) return "$mb MB"
     val gb = mb / 1024f
