@@ -647,7 +647,7 @@ internal fun InlineQueue(
         }
         if (useSourceHeaders) {
             val source = when (section) {
-                QueueSection.USER -> stringResource(Res.string.queue_from_queue)
+                QueueSection.HISTORY, QueueSection.USER -> stringResource(Res.string.queue_from_queue)
                 QueueSection.CONTEXT -> contextSourceName(contextSong, nowPlaying?.song)?.let {
                     stringResource(Res.string.queue_from_source, it)
                 } ?: stringResource(Res.string.queue_from_queue)

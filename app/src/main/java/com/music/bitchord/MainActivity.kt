@@ -1693,13 +1693,8 @@ private fun BitChordApp(
                 if (bounded && !CastController.state.value.casting) {
                     c.playBoundedContext(songs, index, source, continuationToken)
                 } else {
-                    val keepQueued = AppSettings.keepQueuedOnNewPlay.value
                     val result = QueueCoordinator.buildContextQueue(
-                        // Off: songs still waiting in "play next" are dropped; the
-                        // playing track and history keep their positions.
-                        currentTimeline = if (keepQueued) currentTimeline else currentTimeline.filterIndexed { i, s ->
-                            i <= currentIndex || s.queueTier != QueueTier.USER_QUEUE
-                        },
+                        currentTimeline = timelineForNewPlay(currentTimeline, currentIndex),
                         currentIndex = currentIndex,
                         newContextSongs = songs,
                         selectedIndex = index,
@@ -1760,12 +1755,8 @@ private fun BitChordApp(
             val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
                 ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
             val currentIndex = c.currentMediaItemIndex
-            val keepQueued = AppSettings.keepQueuedOnNewPlay.value
             val oneOffQueue = QueueCoordinator.buildOneOffQueue(
-                // Off: songs still waiting in "play next" are dropped, as for a list.
-                currentTimeline = if (keepQueued) currentTimeline else currentTimeline.filterIndexed { i, s ->
-                    i <= currentIndex || s.queueTier != QueueTier.USER_QUEUE
-                },
+                currentTimeline = timelineForNewPlay(currentTimeline, currentIndex),
                 currentIndex = currentIndex,
                 tappedSong = song,
                 source = source,
@@ -2966,12 +2957,8 @@ private fun BitChordApp(
                         // channels, which a home card or queue row often lacks. That
                         // is the right page by construction, so it goes before a
                         // search by name that can only ever accept an exact match.
-                        val linked = YtMusicRepository.trackLinks(displayedSong.videoId).getOrNull()
-                            ?.let { song ->
-                                song.artists.firstOrNull { it.browseId != null && isExactArtistMatch(it.name, name) }?.browseId
-                                    ?: song.artistId?.takeIf { song.artist.contains(name, ignoreCase = true) }
-                            }
-                        val found = linked ?: YtMusicRepository.findArtistPageId(name).getOrNull()
+                        val found = linkedArtistPageId(displayedSong.videoId, name)
+                            ?: YtMusicRepository.findArtistPageId(name).getOrNull()
                         if (found != null) {
                             viewModel.openDetail(
                                 found,
@@ -6124,99 +6111,11 @@ private fun BitChordApp(
         }
 
         if (showWebDavEditor) {
-            BackHandler { showWebDavEditor = false }
-            ServerEditorHost(
-                hazeState = hazeState,
-                title = stringResource(R.string.webdav),
-                description = stringResource(R.string.webdav_description),
-                fields = listOf(
-                    FieldConfig(
-                        initial = AppSettings.webdavUrl.value,
-                        placeholder = stringResource(R.string.webdav_server_url_hint),
-                        keyboardType = KeyboardType.Uri,
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.webdavUsername.value,
-                        placeholder = stringResource(R.string.username),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.webdavPassword.value,
-                        placeholder = stringResource(R.string.password),
-                        keyboardType = KeyboardType.Password,
-                        isPassword = true,
-                    ),
-                ),
-                canSubmit = { it[0].isNotBlank() },
-                testFailedRes = R.string.webdav_test_failed,
-                onTest = { (url, username, password) ->
-                    com.music.bitchord.data.webdav.WebDavRepository.testConnection(
-                        url.trim(),
-                        username.trim(),
-                        password,
-                    )
-                },
-                onSave = { (url, username, password) ->
-                    AppSettings.setWebDavUrl(url.trim())
-                    AppSettings.setWebDavUsername(username.trim())
-                    AppSettings.setWebDavPassword(password)
-                    showWebDavEditor = false
-                },
-                onDismiss = { showWebDavEditor = false },
-            )
+            WebDavEditorHost(hazeState = hazeState, onClose = { showWebDavEditor = false })
         }
 
         if (showSmbEditor) {
-            BackHandler { showSmbEditor = false }
-            ServerEditorHost(
-                hazeState = hazeState,
-                title = stringResource(R.string.smb),
-                description = stringResource(R.string.smb_description),
-                fields = listOf(
-                    FieldConfig(
-                        initial = AppSettings.smbHost.value,
-                        placeholder = stringResource(R.string.smb_server_hint),
-                        keyboardType = KeyboardType.Uri,
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbShare.value,
-                        placeholder = stringResource(R.string.smb_share_hint),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbBasePath.value,
-                        placeholder = stringResource(R.string.smb_folder_hint),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbUsername.value,
-                        placeholder = stringResource(R.string.username),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbPassword.value,
-                        placeholder = stringResource(R.string.password),
-                        keyboardType = KeyboardType.Password,
-                        isPassword = true,
-                    ),
-                ),
-                canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
-                testFailedRes = R.string.smb_test_failed,
-                onTest = { (host, share, folder, username, password) ->
-                    com.music.bitchord.data.smb.SmbRepository.testConnection(
-                        host.trim(),
-                        share.trim(),
-                        folder.trim(),
-                        username.trim(),
-                        password,
-                    )
-                },
-                onSave = { (host, share, folder, username, password) ->
-                    AppSettings.setSmbHost(host.trim())
-                    AppSettings.setSmbShare(share.trim())
-                    AppSettings.setSmbBasePath(folder.trim())
-                    AppSettings.setSmbUsername(username.trim())
-                    AppSettings.setSmbPassword(password)
-                    showSmbEditor = false
-                },
-                onDismiss = { showSmbEditor = false },
-            )
+            SmbEditorHost(hazeState = hazeState, onClose = { showSmbEditor = false })
         }
 
         // A clash mid-upload, answered here so the scrim covers the tab bar
@@ -7116,3 +7015,123 @@ private fun homeSectionsFor(
         add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
     }
 }.distinctBy { it.key }
+
+/** Kept out of [BitChordApp], which sits close to the JVM's 64 KB method limit. */
+@Composable
+private fun WebDavEditorHost(hazeState: HazeState, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    ServerEditorHost(
+        hazeState = hazeState,
+        title = stringResource(R.string.webdav),
+        description = stringResource(R.string.webdav_description),
+        fields = listOf(
+            FieldConfig(
+                initial = AppSettings.webdavUrl.value,
+                placeholder = stringResource(R.string.webdav_server_url_hint),
+                keyboardType = KeyboardType.Uri,
+            ),
+            FieldConfig(
+                initial = AppSettings.webdavUsername.value,
+                placeholder = stringResource(R.string.username),
+            ),
+            FieldConfig(
+                initial = AppSettings.webdavPassword.value,
+                placeholder = stringResource(R.string.password),
+                keyboardType = KeyboardType.Password,
+                isPassword = true,
+            ),
+        ),
+        canSubmit = { it[0].isNotBlank() },
+        testFailedRes = R.string.webdav_test_failed,
+        onTest = { (url, username, password) ->
+            com.music.bitchord.data.webdav.WebDavRepository.testConnection(
+                url.trim(),
+                username.trim(),
+                password,
+            )
+        },
+        onSave = { (url, username, password) ->
+            AppSettings.setWebDavUrl(url.trim())
+            AppSettings.setWebDavUsername(username.trim())
+            AppSettings.setWebDavPassword(password)
+            onClose()
+        },
+        onDismiss = { onClose() },
+    )
+}
+
+/** Kept out of [BitChordApp], which sits close to the JVM's 64 KB method limit. */
+@Composable
+private fun SmbEditorHost(hazeState: HazeState, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    ServerEditorHost(
+        hazeState = hazeState,
+        title = stringResource(R.string.smb),
+        description = stringResource(R.string.smb_description),
+        fields = listOf(
+            FieldConfig(
+                initial = AppSettings.smbHost.value,
+                placeholder = stringResource(R.string.smb_server_hint),
+                keyboardType = KeyboardType.Uri,
+            ),
+            FieldConfig(
+                initial = AppSettings.smbShare.value,
+                placeholder = stringResource(R.string.smb_share_hint),
+            ),
+            FieldConfig(
+                initial = AppSettings.smbBasePath.value,
+                placeholder = stringResource(R.string.smb_folder_hint),
+            ),
+            FieldConfig(
+                initial = AppSettings.smbUsername.value,
+                placeholder = stringResource(R.string.username),
+            ),
+            FieldConfig(
+                initial = AppSettings.smbPassword.value,
+                placeholder = stringResource(R.string.password),
+                keyboardType = KeyboardType.Password,
+                isPassword = true,
+            ),
+        ),
+        canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
+        testFailedRes = R.string.smb_test_failed,
+        onTest = { (host, share, folder, username, password) ->
+            com.music.bitchord.data.smb.SmbRepository.testConnection(
+                host.trim(),
+                share.trim(),
+                folder.trim(),
+                username.trim(),
+                password,
+            )
+        },
+        onSave = { (host, share, folder, username, password) ->
+            AppSettings.setSmbHost(host.trim())
+            AppSettings.setSmbShare(share.trim())
+            AppSettings.setSmbBasePath(folder.trim())
+            AppSettings.setSmbUsername(username.trim())
+            AppSettings.setSmbPassword(password)
+            onClose()
+        },
+        onDismiss = { onClose() },
+    )
+}
+
+/**
+ * The timeline a new play builds on. With "keep queued songs" off, songs still
+ * waiting in "play next" are dropped; the playing track and history stay put.
+ */
+private fun timelineForNewPlay(currentTimeline: List<Song>, currentIndex: Int): List<Song> =
+    if (AppSettings.keepQueuedOnNewPlay.value) currentTimeline else currentTimeline.filterIndexed { i, s ->
+        i <= currentIndex || s.queueTier != QueueTier.USER_QUEUE
+    }
+
+/**
+ * The artist page the track's own watch entry links [name] to. A home card or
+ * queue row often lacks the channels; this is the right page by construction,
+ * so it goes before a search by name that can only accept an exact match.
+ */
+private suspend fun linkedArtistPageId(videoId: String, name: String): String? =
+    YtMusicRepository.trackLinks(videoId).getOrNull()?.let { song ->
+        song.artists.firstOrNull { it.browseId != null && isExactArtistMatch(it.name, name) }?.browseId
+            ?: song.artistId?.takeIf { song.artist.contains(name, ignoreCase = true) }
+    }
