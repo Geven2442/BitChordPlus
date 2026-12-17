@@ -68,6 +68,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        installCrashReport()
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
@@ -400,6 +401,33 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             AppCompatDelegate.setApplicationLocales(
                 androidx.core.os.LocaleListCompat.forLanguageTags(replacement),
             )
+        }
+    }
+
+    /**
+     * BitChord+ fork: when the app dies from an uncaught exception, leave the stack
+     * trace as BitChordPlus-crash.txt in Downloads so it can be sent along with a bug report.
+     */
+    private fun installCrashReport() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                val text = buildString {
+                    append("BitChord+ ").append(BuildConfig.VERSION_NAME)
+                        .append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
+                    append("thread: ").append(thread.name).append('\n')
+                    append(android.util.Log.getStackTraceString(error))
+                }
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "BitChordPlus-crash.txt")
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                }
+                val resolver = contentResolver
+                val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                uri?.let { resolver.openOutputStream(it)?.use { out -> out.write(text.toByteArray()) } }
+            }
+            previous?.uncaughtException(thread, error)
         }
     }
 }
