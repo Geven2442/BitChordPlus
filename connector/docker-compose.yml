@@ -14,7 +14,12 @@ services:
     volumes:
       - connector-data:/data
 
+  # Only for a machine with no Caddy of its own (e.g. the Raspberry Pi):
+  #   docker compose --profile standalone up -d --build
+  # On the home server's Docker VM the existing Caddy serves this instead;
+  # see Caddyfile.shared and README.
   caddy:
+    profiles: ["standalone"]
     image: caddy:2
     restart: unless-stopped
     network_mode: host

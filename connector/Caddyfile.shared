@@ -1,0 +1,26 @@
+# One Caddy for the whole Docker VM (192.168.31.169): Home Assistant on
+# lee.imi.tw as before, and the BitChord+ connector on music.lee.imi.tw.
+# Copy to ~/caddy/Caddyfile on the VM; see README, "裝在現有的 Docker VM".
+
+# Home Assistant, the same as the old one-line
+# `caddy reverse-proxy --from lee.imi.tw --to 192.168.31.114:80`.
+lee.imi.tw {
+	reverse_proxy 192.168.31.114:80
+}
+
+# BitChord+ Claude connector (listens on 127.0.0.1:8080 on this VM).
+music.lee.imi.tw {
+	# No compression: MCP answers can be a live event stream.
+
+	# Only Anthropic's servers may call /mcp. Ranges from
+	# https://platform.claude.com/docs/en/api/ip-addresses ; update them
+	# here if Claude starts getting 403s. Sign-in pages and the phone's
+	# /device socket stay open.
+	@mcp_outsider {
+		path /mcp /mcp/*
+		not remote_ip 160.79.104.0/21 153.61.208.0/20
+	}
+	respond @mcp_outsider 403
+
+	reverse_proxy 127.0.0.1:8080
+}
