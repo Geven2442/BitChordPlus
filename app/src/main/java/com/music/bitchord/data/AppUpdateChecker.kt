@@ -7,23 +7,34 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.music.bitchord.BuildConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Call
 import okhttp3.Request
 import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
 
 /**
  * BitChord ships as a sideloaded APK off GitHub Releases rather than through
  * a store, so there's nothing to push an update notice on its own — this
- * polls the repo's "latest release" once per launch and compares its tag
- * against the running build.
+ * polls the repo's releases once per launch and compares them against the
+ * running build. The phone app goes by the latest release's tag; the TV app,
+ * which not every release ships, goes by the newest TV APK (see [findTvUpdate]).
  *
  * The update itself is also handled here: the release's `.apk` asset is
  * downloaded into the app's cache and handed to the system package installer,
@@ -36,27 +47,42 @@ object AppUpdateChecker {
         val version: String,
         val releaseUrl: String,
         val apkUrl: String?,
+        /** SHA-256 GitHub published for the asset, without the `sha256:` prefix. */
+        val apkSha256: String? = null,
+        val apkSize: Long? = null,
         /** The release's own Markdown body, shown as this update's "what's new". */
         val notes: String?,
-        /** What GitHub says the APK weighs and hashes to, checked after download. */
-        val apkBytes: Long? = null,
-        val apkSha256: String? = null,
     )
 
-    private class Asset(val url: String, val bytes: Long?, val sha256: String?)
+    internal data class UpdateAsset(
+        val name: String,
+        val url: String,
+        val sha256: String?,
+        val size: Long?,
+    )
 
     private const val CACHE_SUBDIR = "updates"
-    private const val MAX_RESUMES = 8
-    private const val CHECK_INTERVAL_MS = 10 * 60 * 1000L
+    private const val PARTIAL_SUFFIX = ".part"
+    private const val MAX_RETRIES = 5
+    private const val RETRY_BASE_DELAY_MS = 1_000L
 
     /**
-     * The newest few releases, not just "latest": the phone app and the TV app
-     * are released separately, so the newest release often carries only the
-     * other one's APK. Reading "latest" alone offered a TV an update it could
-     * not install, and could hide one it could.
+     * Owns the download so it isn't tied to the activity's composition: leaving
+     * the app (or the window being recreated) no longer cancels it.
      */
+    private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var downloadJob: Job? = null
+
+    /** The request currently in flight, so a cancel can interrupt it mid-read. */
+    @Volatile
+    private var activeCall: Call? = null
+
     private const val RELEASES_URL =
-        "https://api.github.com/repos/Geven2442/BitChordPlus/releases?per_page=10"
+        "https://api.github.com/repos/Geven2442/BitChordPlus/releases"
+    private const val LATEST_RELEASE_URL = "$RELEASES_URL/latest"
+    /** Newest first; how far back the TV app looks for the last release that shipped it. */
+    private const val RECENT_RELEASES_URL = "$RELEASES_URL?per_page=30"
+    private const val TV_APK_PREFIX = "BitChordTV-"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -78,47 +104,81 @@ object AppUpdateChecker {
     @Volatile
     private var downloadCancelled = false
 
-    /** When the release list was last asked, so coming back to the app does not hammer GitHub. */
-    @Volatile
-    private var lastCheckMs = 0L
+    /** The release this app would update to, and the version it would get from it. */
+    internal data class Candidate(
+        val release: JsonObject,
+        val version: String,
+        val asset: UpdateAsset?,
+    )
 
-    /**
-     * Asks GitHub for the newest release. Cheap enough to call on every return
-     * to the app: unless [force] is set, a check made in the last ten minutes
-     * stands. A newer release than the one already offered replaces it, and
-     * drops an APK downloaded for the older one so the dialog never installs
-     * a stale file.
-     */
-    suspend fun check(force: Boolean = false) = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        if (!force && now - lastCheckMs < CHECK_INTERVAL_MS) return@withContext
-        lastCheckMs = now
+    suspend fun check() = withContext(Dispatchers.IO) {
         runCatching {
-            val request = Request.Builder().url(RELEASES_URL).build()
+            val prefix = BuildConfig.UPDATE_APK_PREFIX
+            val abis = Build.SUPPORTED_ABIS.toList()
+            // BitChord+ ships the phone and TV apps in separate releases, so the
+            // newest release often carries only the other one's APK: both look
+            // through the recent releases for their own file.
+            val isTv = true
+            val request = Request.Builder()
+                .url(RECENT_RELEASES_URL)
+                .build()
             val body = Http.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) null else response.body?.string()
             } ?: return@runCatching
-            val releases = (json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonArray)
-                ?.mapNotNull { it as? JsonObject }
-                ?: return@runCatching
-            // The newest published release that carries this app's own APK.
-            val release = releases.firstOrNull { r ->
-                r["draft"]?.jsonPrimitive?.contentOrNull != "true" &&
-                    r["prerelease"]?.jsonPrimitive?.contentOrNull != "true" &&
-                    apkAsset(r) != null
+            val parsed = json.parseToJsonElement(body)
+            val candidate = if (isTv) {
+                findTvUpdate(parsed as? JsonArray ?: return@runCatching, abis, prefix)
+            } else {
+                val release = parsed as? JsonObject ?: return@runCatching
+                val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
+                Candidate(release, tag.removePrefix("v"), selectUpdateApk(release, abis, prefix))
             } ?: return@runCatching
-            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
+            val release = candidate.release
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
-            // BitChord+ updates come from the fork's own releases (same signing key).
-            val asset = apkAsset(release)
-            val notes = release["body"]?.jsonPrimitive?.contentOrNull
-            val latest = tag.removePrefix("v")
-            if (isNewer(latest, BuildConfig.VERSION_NAME)) {
-                val previous = _available.value
-                if (previous != null && previous.version != latest) _download.value = DownloadState.Idle
-                _available.value = UpdateInfo(latest, url, asset?.url, notes, asset?.bytes, asset?.sha256)
+            val asset = candidate.asset
+            if (isNewer(candidate.version, BuildConfig.VERSION_NAME)) {
+                _available.value = UpdateInfo(
+                    version = candidate.version,
+                    releaseUrl = url,
+                    apkUrl = asset?.url,
+                    apkSha256 = asset?.sha256,
+                    apkSize = asset?.size,
+                    notes = release["body"]?.jsonPrimitive?.contentOrNull,
+                )
             }
         }
+    }
+
+    /**
+     * A release only carries the TV app when the TV app changed, so the latest
+     * release says nothing about it. This takes the highest-versioned TV APK
+     * among the recent releases instead, reading the version off the file's
+     * name (`BitChordTV-v1.11.apk`) rather than the release's tag, so an older
+     * TV build attached to a newer release is not offered as that newer one.
+     * Null when none of them has a TV APK for this device.
+     */
+    internal fun findTvUpdate(
+        releases: JsonArray,
+        supportedAbis: List<String>,
+        prefix: String,
+    ): Candidate? {
+        var best: Candidate? = null
+        for (release in releases.filterIsInstance<JsonObject>()) {
+            // What `releases/latest` leaves out on its own.
+            if (release["draft"]?.jsonPrimitive?.contentOrNull == "true") continue
+            if (release["prerelease"]?.jsonPrimitive?.contentOrNull == "true") continue
+            val asset = selectUpdateApk(release, supportedAbis, prefix) ?: continue
+            val version = asset.name.substring(prefix.length)
+                .dropLast(".apk".length)
+                .removePrefix("Plus-")
+                .substringBefore('_')
+                .removePrefix("v")
+            if (version.firstOrNull()?.isDigit() != true) continue
+            if (best == null || isNewer(version, best.version)) {
+                best = Candidate(release, version, asset)
+            }
+        }
+        return best
     }
 
     /**
@@ -128,7 +188,16 @@ object AppUpdateChecker {
      * out whether a leftover file is still good.
      */
     suspend fun clearCache(context: Context) = withContext(Dispatchers.IO) {
-        File(context.cacheDir, CACHE_SUBDIR).listFiles()?.forEach { it.delete() }
+        // The download now outlives the activity, so this can run in a process
+        // that is still downloading, or already holds a finished APK that the
+        // dialog offers as "Install Now": leave both alone.
+        if (downloadJob?.isActive == true || _download.value is DownloadState.Ready) return@withContext
+        // A half-finished `.part` file is kept on purpose: it is what lets an
+        // interrupted download pick up where it stopped instead of starting over
+        // (a leftover for an older version is removed by the next [downloadApk]).
+        File(context.cacheDir, CACHE_SUBDIR).listFiles()?.forEach {
+            if (!it.name.endsWith(PARTIAL_SUFFIX)) it.delete()
+        }
     }
 
     /**
@@ -146,131 +215,240 @@ object AppUpdateChecker {
      * [UpdateInfo.apkUrl] null and the UI falls back to opening the releases
      * page.
      */
-    private fun apkAsset(release: JsonObject): Asset? = runCatching {
+    /**
+     * Pick this device's APK: its own ABI split first, then the universal file.
+     * Every asset's published digest and size travel with it so the download
+     * can be verified before the installer sees it.
+     */
+    internal fun selectUpdateApk(
+        release: JsonObject,
+        supportedAbis: List<String>,
+        prefix: String,
+    ): UpdateAsset? {
         val apks = release["assets"]?.jsonArray
             ?.mapNotNull { it as? JsonObject }
             ?.mapNotNull { asset ->
                 val name = asset["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                val ours = name.startsWith(BuildConfig.UPDATE_APK_PREFIX, ignoreCase = true) &&
+                val ours = name.startsWith(prefix, ignoreCase = true) &&
                     name.endsWith(".apk", ignoreCase = true) &&
                     asset["state"]?.jsonPrimitive?.contentOrNull == "uploaded"
-                val bytes = asset["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
-                val sha = asset["digest"]?.jsonPrimitive?.contentOrNull
-                    ?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
-                if (ours) name.removeSuffix(".apk").removeSuffix(".APK") to Asset(url, bytes, sha) else null
+                if (!ours) return@mapNotNull null
+                val digest = asset["digest"]?.jsonPrimitive?.contentOrNull
+                    ?.removePrefix("sha256:")
+                    ?.takeIf { it.length == 64 }
+                val size = asset["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+                UpdateAsset(name, url, digest, size)
             }
             .orEmpty()
-        apks.firstOrNull { (name, _) -> '_' !in name }?.second
-            ?: Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
-                apks.firstOrNull { (name, _) -> name.endsWith("_$abi") }?.second
-            }
-    }.getOrNull()
+
+        supportedAbis.forEach { abi ->
+            apks.firstOrNull { it.name.substringBeforeLast('.').endsWith("_$abi", ignoreCase = true) }
+                ?.let { return it }
+        }
+        return apks.firstOrNull { asset ->
+            asset.name.substringBeforeLast('.').substringAfter(prefix).none { it == '_' }
+        }
+    }
+
+    /**
+     * Starts the download on the checker's own scope, so it keeps going when
+     * the activity is closed or recreated. Does nothing if one is already
+     * running.
+     */
+    fun startDownload(context: Context) {
+        if (downloadJob?.isActive == true) return
+        val appContext = context.applicationContext
+        // A cancelled download is no longer "active" but may still be winding
+        // down; let it finish first, or it would see downloadCancelled reset by
+        // this one and keep writing into the same `.part` file.
+        val previous = downloadJob
+        downloadJob = downloadScope.launch {
+            previous?.join()
+            downloadApk(appContext)
+        }
+    }
 
     /**
      * Streams the current update's APK into the app cache, reporting progress
-     * through [download]. A finished file survives a cancelled dialog: until
-     * the state is reset, "Install Now" comes straight back without a second
-     * download.
+     * through [download]. The bytes land in a `.part` file that is kept if the
+     * transfer breaks (dropped connection, app killed): the next attempt asks
+     * the server for the rest with an HTTP Range request. Network errors and
+     * transient server answers are retried a few times with a growing delay.
+     * A finished file survives a cancelled dialog: until the state is reset,
+     * "Install Now" comes straight back without a second download.
      */
     suspend fun downloadApk(context: Context): Unit = withContext(Dispatchers.IO) {
-        // Whatever is newest right now, not what the app saw when it started: a
-        // release published since then is the one to install.
-        check(force = true)
         val info = _available.value ?: return@withContext
         val url = info.apkUrl ?: return@withContext
         downloadCancelled = false
         _download.value = DownloadState.Downloading(0f)
 
-        runCatching {
-            val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
-            val target = File(dir, "bitchord-${info.version}.apk")
-            val part = File(dir, "bitchord-${info.version}.apk.part")
-            // Anything left from another version goes; this version's partial
-            // file stays so a dropped connection resumes instead of restarting.
-            dir.listFiles()?.forEach { if (it != part) it.delete() }
+        val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
+        val target = File(dir, "bitchord-${info.version}.apk")
+        val partial = File(dir, target.name + PARTIAL_SUFFIX)
+        // Drop anything that isn't this version's partial download.
+        dir.listFiles()?.forEach { if (it != partial) it.delete() }
 
-            // The system drops a background app's sockets ("Software caused
-            // connection abort"), and a 60 MB APK over mobile data meets that
-            // often, so a failure resumes from the bytes already on disk.
-            var attempts = 0
-            while (true) {
-                try {
-                    val have = part.length()
-                    val request = Request.Builder().url(url)
-                        .apply { if (have > 0) header("Range", "bytes=$have-") }
-                        .build()
-                    Http.client.newCall(request).execute().use { response ->
-                        // 416: the file on disk is already the whole APK.
-                        if (response.code == 416) return@use
-                        check(response.isSuccessful) { "Download failed: HTTP ${response.code}" }
-                        val body = response.body ?: error("Empty download body")
-                        val resumed = response.code == 206
-                        val offset = if (resumed) have else 0L
-                        val total = body.contentLength().takeIf { it > 0 }?.plus(offset)
-                        body.byteStream().use { input ->
-                            java.io.FileOutputStream(part, resumed).use { output ->
-                                val buffer = ByteArray(64 * 1024)
-                                var readTotal = offset
-                                while (true) {
-                                    if (downloadCancelled) {
-                                        _download.value = DownloadState.Idle
-                                        return@withContext
-                                    }
-                                    val read = input.read(buffer)
-                                    if (read == -1) break
-                                    output.write(buffer, 0, read)
-                                    readTotal += read
-                                    total?.let {
-                                        _download.value =
-                                            DownloadState.Downloading((readTotal.toFloat() / it).coerceIn(0f, 1f))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    break
-                } catch (e: java.io.IOException) {
-                    if (downloadCancelled || ++attempts > MAX_RESUMES) throw e
-                    kotlinx.coroutines.delay(2_000L * attempts)
+        var attempt = 0
+        while (true) {
+            try {
+                if (!transfer(url, partial)) {
+                    _download.value = DownloadState.Idle
+                    return@withContext
                 }
-            }
-            // A resumed download that went wrong somewhere only showed up as a
-            // failed install; upstream checked size and hash here, and so do we.
-            info.apkBytes?.let { want ->
-                check(part.length() == want) { "Downloaded file is ${part.length()} bytes, expected $want" }
-            }
-            info.apkSha256?.let { want ->
-                val got = java.security.MessageDigest.getInstance("SHA-256").let { md ->
-                    part.inputStream().use { input ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            md.update(buffer, 0, read)
-                        }
-                    }
-                    md.digest().joinToString("") { "%02x".format(it) }
+                // Checked on the finished file rather than while streaming, so a
+                // download that was resumed across several attempts is covered too.
+                val failure = verifyDownload(info.apkSize, info.apkSha256, partial)
+                if (failure != null) {
+                    // Never leave a file that failed verification where a later
+                    // install could pick it up.
+                    partial.delete()
+                    _download.value = DownloadState.Failed(failure)
+                    return@withContext
                 }
-                if (!got.equals(want, ignoreCase = true)) {
-                    part.delete()
-                    error("Downloaded file is damaged; please try again")
+                // Not worth failing the whole download over: if the move
+                // doesn't take, the next pass finds the partial already
+                // complete (416) and tries the move again.
+                if (!partial.renameTo(target)) throw IOException("Couldn't save the downloaded update")
+                _download.value = DownloadState.Ready(target)
+                return@withContext
+            } catch (e: CancellationException) {
+                _download.value = DownloadState.Idle
+                throw e
+            } catch (e: IOException) {
+                if (downloadCancelled) {
+                    _download.value = DownloadState.Idle
+                    return@withContext
                 }
-            }
-            check(part.renameTo(target)) { "Could not finish the downloaded file" }
-            _download.value = DownloadState.Ready(target)
-        }.onFailure { error ->
-            _download.value = if (downloadCancelled) {
-                DownloadState.Idle
-            } else {
-                DownloadState.Failed(error.message ?: "Download failed")
+                if (++attempt > MAX_RETRIES) {
+                    _download.value = DownloadState.Failed(e.message ?: "Download failed")
+                    return@withContext
+                }
+                // delay() throws CancellationException if the job is cancelled
+                // while waiting, which is deliberately left to propagate.
+                delay(RETRY_BASE_DELAY_MS shl (attempt - 1))
+            } catch (e: Exception) {
+                _download.value = if (downloadCancelled) {
+                    DownloadState.Idle
+                } else {
+                    DownloadState.Failed(e.message ?: "Download failed")
+                }
+                return@withContext
             }
         }
     }
 
-    /** Stops an in-flight download; the next read loop sees this and bails. */
+    /** Answers that usually go away on their own, so are worth another attempt. */
+    private fun isTransient(code: Int) =
+        code == 408 || code == 425 || code == 429 || code >= 500
+
+    /**
+     * One pass at fetching [url] into [partial], continuing from whatever is
+     * already there. Returns false if the user cancelled (the partial file is
+     * left for a later resume), true once the file is complete, and throws
+     * [IOException] for anything worth another attempt.
+     */
+    internal fun transfer(url: String, partial: File): Boolean {
+        val have = partial.length()
+        val request = Request.Builder().url(url)
+            // Plain bytes only: a compressed range could not be appended to
+            // the file on disk.
+            .header("Accept-Encoding", "identity")
+            .apply { if (have > 0) header("Range", "bytes=$have-") }
+            .build()
+        val call = Http.client.newCall(request)
+        activeCall = call
+        try {
+            if (downloadCancelled) return false
+            call.execute().use { response ->
+                if (response.code == 416) {
+                    // The server has nothing past what we hold: either the partial
+                    // is already the whole file, or it doesn't belong to this file.
+                    val size = response.header("Content-Range")?.substringAfter("/")?.toLongOrNull()
+                    if (size == have) return true
+                    partial.delete()
+                    throw IOException("Download restarted")
+                }
+                if (isTransient(response.code)) throw IOException("Download failed: HTTP ${response.code}")
+                check(response.isSuccessful) { "Download failed: HTTP ${response.code}" }
+                val body = response.body ?: throw IOException("Empty download body")
+
+                // 206 continues the partial file, but only if it starts where
+                // we left off; a plain 200 means the server ignored the Range
+                // header and is sending everything again.
+                val resumed = response.code == 206 && have > 0
+                if (resumed) {
+                    val start = response.header("Content-Range")
+                        ?.removePrefix("bytes ")?.substringBefore("-")?.toLongOrNull()
+                    if (start != have) {
+                        partial.delete()
+                        throw IOException("Server resumed from the wrong place")
+                    }
+                }
+                val offset = if (resumed) have else 0L
+                val remaining = body.contentLength().takeIf { it > 0 }
+                val total = remaining?.let { it + offset }
+
+                var written = offset
+                body.byteStream().use { input ->
+                    java.io.FileOutputStream(partial, resumed).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            if (downloadCancelled) return false
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            written += read
+                            total?.let {
+                                _download.value =
+                                    DownloadState.Downloading((written.toFloat() / it).coerceIn(0f, 1f))
+                            }
+                        }
+                    }
+                }
+                if (total != null && written != total) throw IOException("Connection closed early")
+            }
+        } finally {
+            activeCall = null
+        }
+        return true
+    }
+
+    /**
+     * Stops an in-flight download. The request is cancelled too, so a stalled
+     * connection stops now instead of when its read times out; the partial
+     * file stays for a later resume.
+     */
     fun cancelDownload() {
         downloadCancelled = true
+        activeCall?.cancel()
+        downloadJob?.cancel()
+    }
+
+    /**
+     * Checks a finished download against the size and SHA-256 GitHub published
+     * for the asset. Returns what is wrong with it, or null if it is fine (or
+     * the release published nothing to check against).
+     */
+    internal fun verifyDownload(expectedSize: Long?, expectedSha256: String?, file: File): String? {
+        if (expectedSize != null && file.length() != expectedSize) {
+            return "Downloaded APK size does not match the release"
+        }
+        if (expectedSha256 != null) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
+            if (!expectedSha256.equals(actual, ignoreCase = true)) return "Downloaded APK failed its SHA-256 check"
+        }
+        return null
     }
 
     /** Back to square one after a failure, so the dialog offers Download again. */
@@ -300,6 +478,20 @@ object AppUpdateChecker {
             }.isSuccess
             if (opened) return
         }
+        // Digest and size are checked before this point; also refuse an APK
+        // that is a different package, which would otherwise hand the user a
+        // silent failed install after a 100 MB download.
+        //
+        // Reported through the download state, never thrown: both the phone
+        // and TV dialogs call this straight from a click handler, so an
+        // exception here would crash the app (e.g. a dev build offered the
+        // release package).
+        val archive = runCatching { context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
+        if (!isExpectedPackage(archive?.packageName, context.packageName)) {
+            file.delete()
+            _download.value = DownloadState.Failed("Downloaded APK is not ${context.packageName}")
+            return
+        }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         context.startActivity(
             Intent(Intent.ACTION_INSTALL_PACKAGE)
@@ -312,6 +504,10 @@ object AppUpdateChecker {
                 ),
         )
     }
+
+    /** Whether a downloaded APK's package is the one installed; an unreadable archive is not. */
+    internal fun isExpectedPackage(archivePackage: String?, ownPackage: String): Boolean =
+        archivePackage != null && archivePackage == ownPackage
 
     /** A version split into its numeric dotted parts and whether it carries a "-suffix" (e.g. "-beta2"). */
     private data class ParsedVersion(val parts: List<Int>, val isPreRelease: Boolean)
@@ -330,21 +526,14 @@ object AppUpdateChecker {
      * the tag it was testing toward. Without this, a beta and the release it
      * matches compare equal and testers never get nudged onto the real build.
      */
-    internal fun isNewer(latest: String, current: String): Boolean {
-        // BitChord+ is "<upstream version>-plusN": it already contains that
-        // upstream release, so it is not a pre-release of it, and N orders
-        // our own releases against each other.
-        val plusRe = Regex("-plus(\\d*)$")
-        val lPlus = plusRe.find(latest)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        val cPlus = plusRe.find(current)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        val l = parseVersion(latest.replace(plusRe, ""))
-        val c = parseVersion(current.replace(plusRe, ""))
+    private fun isNewer(latest: String, current: String): Boolean {
+        val l = parseVersion(latest)
+        val c = parseVersion(current)
         for (i in 0 until maxOf(l.parts.size, c.parts.size)) {
             val a = l.parts.getOrElse(i) { 0 }
             val b = c.parts.getOrElse(i) { 0 }
             if (a != b) return a > b
         }
-        if (lPlus != cPlus) return lPlus > cPlus
         return c.isPreRelease && !l.isPreRelease
     }
 }
