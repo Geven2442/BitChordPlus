@@ -3139,6 +3139,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             if (it.browseId == browseId && it.songs is UiState.Loading) {
                                 it.copy(
                                     songs = UiState.Success(page.songs.withArtwork(thumbnailUrl ?: page.thumbnailUrl)),
+                                    // Only the landing page's few songs so far; Play waits for the rest.
+                                    songsComplete = false,
                                     sections = page.sections,
                                     thumbnailUrl = page.thumbnailUrl ?: it.thumbnailUrl,
                                     title = page.name ?: it.title,
@@ -3226,6 +3228,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ) {
                     it.copy(
                         songs = state,
+                        songsComplete = true,
                         sections = sections,
                         thumbnailUrl = artwork ?: it.thumbnailUrl,
                         title = name ?: it.title,
@@ -3238,6 +3241,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         monthlyListenerCount = monthlyListenerCount,
                         subscription = subscription,
                     )
+                } else if (it.browseId == browseId && !it.songsComplete) {
+                    // The full read failed or came back empty: the landing songs are all there is.
+                    it.copy(songsComplete = true)
                 } else {
                     it
                 }

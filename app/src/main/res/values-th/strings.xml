@@ -437,6 +437,7 @@
     <string name="name">ชื่อ</string>
     <string name="no_playlists_yet">ยังไม่มีเพลย์ลิสต์ ใช้แถวด้านบนเพื่อสร้างเพลย์ลิสต์</string>
     <string name="no_tracks_here">ไม่มีแทร็กที่นี่</string>
+    <string name="artist_loading_all_songs">กำลังโหลดเพลงทั้งหมด แล้วจะเริ่มเล่น…</string>
     <string name="not_connected">ไม่ได้เชื่อมต่อ</string>
     <string name="one_hour">1 ชั่วโมง</string>
     <string name="open_album">เปิดอัลบั้ม</string>

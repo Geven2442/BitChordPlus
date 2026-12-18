@@ -423,6 +423,7 @@
     <string name="name">नाम</string>
     <string name="no_playlists_yet">अभी तक कोई प्लेलिस्ट नहीं है। एक बनाने के लिए ऊपर दी गई पंक्ति का इस्तेमाल करें।</string>
     <string name="no_tracks_here">यहां कोई ट्रैक नहीं है</string>
+    <string name="artist_loading_all_songs">सभी गाने लोड हो रहे हैं, फिर चलेंगे…</string>
     <string name="not_connected">कनेक्टेड नहीं</string>
     <string name="one_hour">1 घंटा</string>
     <string name="open_album">एल्बम खोलें</string>

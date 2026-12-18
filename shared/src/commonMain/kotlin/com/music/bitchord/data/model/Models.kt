@@ -666,6 +666,12 @@ data class DetailPage(
     val thumbnailUrl: String?,
     val songs: UiState<List<Song>>,
     val type: BrowseType = BrowseType.OTHER,
+    /**
+     * False while an artist page shows only the handful of songs from its landing
+     * request and the whole catalogue is still being read. Play and Shuffle wait
+     * for it, or they would queue just those few songs.
+     */
+    val songsComplete: Boolean = true,
     /** Continuation behind the currently visible songs, if the listing can grow. */
     val continuation: String? = null,
     /** Albums / singles carousels, populated for artist pages. */

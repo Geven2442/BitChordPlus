@@ -409,6 +409,7 @@
     <string name="name">名前</string>
     <string name="no_playlists_yet">プレイリストはまだありません。上の行から作成してください。</string>
     <string name="no_tracks_here">ここにはトラックがありません</string>
+    <string name="artist_loading_all_songs">全曲を読み込み中。終わり次第、再生します…</string>
     <string name="not_connected">未接続</string>
     <string name="one_hour">1時間</string>
     <string name="open_album">アルバムを開く</string>

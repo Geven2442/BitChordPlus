@@ -69,12 +69,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -102,6 +104,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -415,6 +418,27 @@ fun DetailScreen(
     // item; it is read off the album once, as soon as the card is known.
     val topReleaseId = if (isArtist) page.sections.topRelease()?.browseId else null
     LaunchedEffect(topReleaseId) { topReleaseId?.let { onLoadReleaseLibrary?.invoke(it) } }
+    // An artist page shows a handful of songs while the whole catalogue is still being
+    // read. Play or Shuffle pressed in that window would queue only those few, so it waits:
+    // the press is remembered (false = Play, true = Shuffle) and runs once the list is whole.
+    var pendingStart by remember(page.browseId) { mutableStateOf<Boolean?>(null) }
+    val latestSongs by rememberUpdatedState(songs)
+    val toastContext = LocalContext.current
+    val startArtist: (Boolean) -> Unit = { shuffle ->
+        if (page.songsComplete) {
+            if (shuffle) onShuffle(latestSongs) else onPlay(latestSongs)
+        } else {
+            pendingStart = shuffle
+            Toast.makeText(toastContext, R.string.artist_loading_all_songs, Toast.LENGTH_SHORT).show()
+        }
+    }
+    LaunchedEffect(page.songsComplete, pendingStart) {
+        val shuffle = pendingStart
+        if (page.songsComplete && shuffle != null) {
+            pendingStart = null
+            if (shuffle) onShuffle(latestSongs) else onPlay(latestSongs)
+        }
+    }
     // Apple Music's hero photo and title logo for this artist, found by name and
     // confirmed by a shared title in both catalogues — so it waits for the
     // page's songs. Null until (and unless) it arrives; the YouTube header
@@ -656,8 +680,8 @@ fun DetailScreen(
             if (songs.isNotEmpty() && isArtist) {
                 item(key = "actions") {
                     ActionRow(
-                        onPlay = { onPlay(songs) },
-                        onShuffle = { onShuffle(songs) },
+                        onPlay = { startArtist(false) },
+                        onShuffle = { startArtist(true) },
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,

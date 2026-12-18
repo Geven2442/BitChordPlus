@@ -442,6 +442,7 @@
     <string name="name">Название</string>
     <string name="no_playlists_yet">Пока нет плейлистов. Используйте строку выше, чтобы создать новый.</string>
     <string name="no_tracks_here">Здесь нет треков</string>
+    <string name="artist_loading_all_songs">Загружаю все треки, затем начну воспроизведение…</string>
     <string name="not_connected">Не подключено</string>
     <string name="one_hour">1 час</string>
     <string name="open_album">Открыть альбом</string>

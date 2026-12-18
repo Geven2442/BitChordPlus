@@ -423,6 +423,7 @@
     <string name="name">Name</string>
     <string name="no_playlists_yet">Noch keine Playlists. Nutze die Zeile oben, um eine zu erstellen.</string>
     <string name="no_tracks_here">Keine Titel hier</string>
+    <string name="artist_loading_all_songs">Alle Titel werden geladen, dann startet die Wiedergabe…</string>
     <string name="not_connected">Nicht verbunden</string>
     <string name="one_hour">1 Stunde</string>
     <string name="open_album">Album öffnen</string>
