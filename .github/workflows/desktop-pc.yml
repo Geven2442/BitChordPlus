@@ -1,0 +1,122 @@
+name: Desktop PC (BitChord+ 電腦版)
+
+# BitChord+ 電腦版（Windows），基於官方 TeamBitChord/BitChord-PC。
+# 原始碼在 desktop-pc/。
+#
+# - 推送標籤 desktop-vX.Y.Z（例如 desktop-v1.11.1）：打包 Windows 安裝檔，
+#   建立同名的 GitHub Release 並附上 exe 與 SHA256SUMS，已安裝的 BitChord+ 電腦版
+#   就會透過 OTA 收到更新（desktop-pc/desktop/src/updates.ts）。
+# - 手動執行（workflow_dispatch）：只打包，安裝檔放在這次執行的 Artifacts。
+on:
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-pc-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows 安裝檔
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop-pc
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: desktop-pc/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: desktop-pc/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Version from the tag
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        working-directory: desktop-pc/desktop
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#desktop-v}"
+          case "$version" in
+            *.*.*) ;;
+            *.*) version="$version.0" ;;
+            *) version="$version.0.0" ;;
+          esac
+          npm pkg set version="$version"
+          echo "Desktop version $version"
+
+      - name: Typecheck
+        run: pnpm --filter @bitchord/desktop typecheck
+
+      - name: Node headers for the native audio engine
+        run: npx --yes node-gyp install
+
+      # 「一起聽」伺服器與附加元件驗證服務是官方的私有位址；沒有設定時這兩項功能
+      # 在 BitChord+ 裡無法使用，其餘（播放、手機配對、下載、歌詞）不受影響。
+      # 想啟用的話，在 repository 設定 VITE_PARTY_SERVER_URL / BITCHORD_ADDON_AUTH_URL。
+      - name: Build the site and the app
+        run: pnpm --filter @bitchord/desktop build:app
+        env:
+          VITE_PARTY_SERVER_URL: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL || 'https://party.example.com' }}
+          BITCHORD_ADDON_AUTH_URL: ${{ secrets.BITCHORD_ADDON_AUTH_URL }}
+          VITE_ANDROID_APP_URL: https://github.com/Geven2442/BitChordPlus/releases/latest
+
+      - name: Check the native audio engine
+        run: |
+          if [ ! -f desktop/out/wasapi_exclusive.node ]; then
+            echo "::error::desktop/out/wasapi_exclusive.node wasn't built, so Bit-Perfect wouldn't work in this installer."
+            exit 1
+          fi
+
+      - name: Package
+        working-directory: desktop-pc/desktop
+        run: |
+          unset CSC_LINK CSC_KEY_PASSWORD
+          export CSC_IDENTITY_AUTO_DISCOVERY=false
+          pnpm exec electron-builder --win --publish never
+
+      - name: Checksums
+        working-directory: desktop-pc/desktop/release
+        run: |
+          sha256sum -- *.exe > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitChordPlus-Desktop-Windows
+          path: |
+            desktop-pc/desktop/release/*.exe
+            desktop-pc/desktop/release/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        working-directory: desktop-pc/desktop/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#desktop-v}"
+          printf '%s\n' "基於官方 BitChord 電腦版 v1.11.0。" "" "## BitChord+ 電腦版 $version" \
+            "- 介面翻成繁體中文，名稱改為 BitChord+。" \
+            "- 可以直接在程式內 OTA 更新（更新來源為此 repository 的 desktop-v* 發行）。" \
+            "- 手機配對沿用官方協定，仍可與 BitChord / BitChord+ 手機版配對。" "" \
+            "Windows 安裝檔未簽章，第一次執行若出現 SmartScreen，請按「更多資訊 → 仍要執行」。" > notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *.exe SHA256SUMS
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "BitChord+ 電腦版 $version" --notes-file notes.md *.exe SHA256SUMS
+          fi

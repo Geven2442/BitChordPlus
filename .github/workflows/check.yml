@@ -3,6 +3,7 @@ name: Check
 on:
   push:
     branches: [main]
+    paths-ignore: ['desktop-pc/**', '.github/workflows/desktop-pc.yml']
   pull_request:
 
 concurrency:
