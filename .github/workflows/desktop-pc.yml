@@ -1,11 +1,11 @@
 name: Desktop PC (BitChord+ 電腦版)
 
-# BitChord+ 電腦版（Windows），基於官方 TeamBitChord/BitChord-PC。
+# BitChord+ 電腦版（Windows 與 Linux），基於官方 TeamBitChord/BitChord-PC。
 # 原始碼在 desktop-pc/。
 #
 # - 推送標籤 desktop-vX.Y.Z（例如 desktop-v1.11.1），或把 main 的內容推到
-#   desktop-release 分支（版本取自 desktop-pc/desktop/package.json）：打包 Windows
-#   安裝檔，建立 desktop-vX.Y.Z 的 GitHub Release 並附上 exe 與 SHA256SUMS，
+#   desktop-release 分支（版本取自 desktop-pc/desktop/package.json）：打包 Windows 與 Linux
+#   安裝檔（exe、AppImage、deb），建立 desktop-vX.Y.Z 的 GitHub Release 並附上 exe 與 SHA256SUMS，
 #   已安裝的 BitChord+ 電腦版就會透過 OTA 收到更新（desktop-pc/desktop/src/updates.ts）。
 # - 手動執行（workflow_dispatch）：只打包，安裝檔放在這次執行的 Artifacts。
 on:
@@ -22,9 +22,19 @@ permissions:
   contents: write
 
 jobs:
-  windows:
-    name: Windows 安裝檔
-    runs-on: windows-latest
+  build:
+    name: ${{ matrix.name }} 安裝檔
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            target: --win
+          - name: Linux
+            os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
@@ -62,13 +72,13 @@ jobs:
             *) version="$version.0.0" ;;
           esac
           npm pkg set version="$version"
-          echo "DESKTOP_VERSION=$version" >> "$GITHUB_ENV"
           echo "Desktop version $version"
 
       - name: Typecheck
         run: pnpm --filter @bitchord/desktop typecheck
 
       - name: Node headers for the native audio engine
+        if: matrix.name == 'Windows'
         run: npx --yes node-gyp install
 
       # 「一起聽」伺服器與附加元件驗證服務是官方的私有位址；沒有設定時這兩項功能
@@ -82,6 +92,7 @@ jobs:
           VITE_ANDROID_APP_URL: https://github.com/Geven2442/BitChordPlus/releases/latest
 
       - name: Check the native audio engine
+        if: matrix.name == 'Windows'
         run: |
           if [ ! -f desktop/out/wasapi_exclusive.node ]; then
             echo "::error::desktop/out/wasapi_exclusive.node wasn't built, so Bit-Perfect wouldn't work in this installer."
@@ -93,37 +104,56 @@ jobs:
         run: |
           unset CSC_LINK CSC_KEY_PASSWORD
           export CSC_IDENTITY_AUTO_DISCOVERY=false
-          pnpm exec electron-builder --win --publish never
-
-      - name: Checksums
-        working-directory: desktop-pc/desktop/release
-        run: |
-          sha256sum -- *.exe > SHA256SUMS
-          cat SHA256SUMS
+          pnpm exec electron-builder ${{ matrix.target }} --publish never
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BitChordPlus-Desktop-Windows
+          name: BitChordPlus-Desktop-${{ matrix.name }}
           path: |
             desktop-pc/desktop/release/*.exe
-            desktop-pc/desktop/release/SHA256SUMS
+            desktop-pc/desktop/release/*.AppImage
+            desktop-pc/desktop/release/*.deb
           if-no-files-found: error
 
+  release:
+    name: 發布
+    needs: build
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: desktop-pc/desktop/package.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: BitChordPlus-Desktop-*
+          path: installers
+          merge-multiple: true
+
       - name: Publish the release
-        if: github.event_name != 'workflow_dispatch'
-        working-directory: desktop-pc/desktop/release
+        working-directory: installers
         env:
           GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.ref_name }}
         run: |
-          version="$DESKTOP_VERSION"
+          if [[ "$REF" == desktop-v* ]]; then
+            version="${REF#desktop-v}"
+          else
+            version="$(node -p "require('../desktop-pc/desktop/package.json').version")"
+          fi
           TAG="desktop-v$version"
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
           printf '%s\n' "基於官方 BitChord 電腦版 v1.11.0。" "" "## BitChord+ 電腦版 $version" \
             "- 介面翻成繁體中文，名稱改為 BitChord+。" \
             "- 可以直接在程式內 OTA 更新（更新來源為此 repository 的 desktop-v* 發行）。" \
-            "- 手機配對沿用官方協定，仍可與 BitChord / BitChord+ 手機版配對。" "" \
+            "- 手機配對沿用官方協定，仍可與 BitChord / BitChord+ 手機版配對。" \
+            "- 提供 Windows（exe）與 Linux（AppImage、deb）。" "" \
             "Windows 安裝檔未簽章，第一次執行若出現 SmartScreen，請按「更多資訊 → 仍要執行」。" > notes.md
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *.exe SHA256SUMS
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *.exe *.AppImage *.deb SHA256SUMS
           else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BitChord+ 電腦版 $version" --notes-file notes.md *.exe SHA256SUMS
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BitChord+ 電腦版 $version" --notes-file notes.md *.exe *.AppImage *.deb SHA256SUMS
           fi
