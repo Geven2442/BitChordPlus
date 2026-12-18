@@ -3,13 +3,15 @@ name: Desktop PC (BitChord+ 電腦版)
 # BitChord+ 電腦版（Windows），基於官方 TeamBitChord/BitChord-PC。
 # 原始碼在 desktop-pc/。
 #
-# - 推送標籤 desktop-vX.Y.Z（例如 desktop-v1.11.1）：打包 Windows 安裝檔，
-#   建立同名的 GitHub Release 並附上 exe 與 SHA256SUMS，已安裝的 BitChord+ 電腦版
-#   就會透過 OTA 收到更新（desktop-pc/desktop/src/updates.ts）。
+# - 推送標籤 desktop-vX.Y.Z（例如 desktop-v1.11.1），或把 main 的內容推到
+#   desktop-release 分支（版本取自 desktop-pc/desktop/package.json）：打包 Windows
+#   安裝檔，建立 desktop-vX.Y.Z 的 GitHub Release 並附上 exe 與 SHA256SUMS，
+#   已安裝的 BitChord+ 電腦版就會透過 OTA 收到更新（desktop-pc/desktop/src/updates.ts）。
 # - 手動執行（workflow_dispatch）：只打包，安裝檔放在這次執行的 Artifacts。
 on:
   push:
     tags: ['desktop-v*']
+    branches: [desktop-release]
   workflow_dispatch:
 
 concurrency:
@@ -43,19 +45,24 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Version from the tag
-        if: startsWith(github.ref, 'refs/tags/desktop-v')
+      - name: Version from the tag (or package.json on the desktop-release branch)
+        if: github.event_name != 'workflow_dispatch'
         working-directory: desktop-pc/desktop
         env:
-          TAG: ${{ github.ref_name }}
+          REF: ${{ github.ref_name }}
         run: |
-          version="${TAG#desktop-v}"
+          if [[ "$REF" == desktop-v* ]]; then
+            version="${REF#desktop-v}"
+          else
+            version="$(node -p "require('./package.json').version")"
+          fi
           case "$version" in
             *.*.*) ;;
             *.*) version="$version.0" ;;
             *) version="$version.0.0" ;;
           esac
           npm pkg set version="$version"
+          echo "DESKTOP_VERSION=$version" >> "$GITHUB_ENV"
           echo "Desktop version $version"
 
       - name: Typecheck
@@ -103,13 +110,13 @@ jobs:
           if-no-files-found: error
 
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        if: github.event_name != 'workflow_dispatch'
         working-directory: desktop-pc/desktop/release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
-          version="${TAG#desktop-v}"
+          version="$DESKTOP_VERSION"
+          TAG="desktop-v$version"
           printf '%s\n' "基於官方 BitChord 電腦版 v1.11.0。" "" "## BitChord+ 電腦版 $version" \
             "- 介面翻成繁體中文，名稱改為 BitChord+。" \
             "- 可以直接在程式內 OTA 更新（更新來源為此 repository 的 desktop-v* 發行）。" \
@@ -118,5 +125,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *.exe SHA256SUMS
           else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "BitChord+ 電腦版 $version" --notes-file notes.md *.exe SHA256SUMS
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BitChord+ 電腦版 $version" --notes-file notes.md *.exe SHA256SUMS
           fi
