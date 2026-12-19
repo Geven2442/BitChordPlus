@@ -3601,6 +3601,7 @@ private fun BitChordApp(
                                         playDetailSongs(songs, songs.indices.random())
                                     }
                                 },
+                                onAppendToQueue = addSongsToQueue,
                                 onSectionItemClick = { item ->
                                     val video = shelfSong(item)?.takeIf { item.browseId == null }
                                     if (video != null) {

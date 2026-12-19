@@ -317,6 +317,8 @@ fun DetailScreen(
     onShuffle: (List<Song>) -> Unit,
     /** The Play button: the songs from the top, in order. */
     onPlay: (List<Song>) -> Unit,
+    /** Adds songs to the end of the queue: an artist's late-arriving songs after an early start. */
+    onAppendToQueue: (List<Song>) -> Unit = {},
     onSectionItemClick: (ShelfItem) -> Unit,
     onArtistClick: (String, String) -> Unit,
     onAddSuggested: (Song) -> Unit,
@@ -419,24 +421,24 @@ fun DetailScreen(
     val topReleaseId = if (isArtist) page.sections.topRelease()?.browseId else null
     LaunchedEffect(topReleaseId) { topReleaseId?.let { onLoadReleaseLibrary?.invoke(it) } }
     // An artist page shows a handful of songs while the whole catalogue is still being
-    // read. Play or Shuffle pressed in that window would queue only those few, so it waits:
-    // the press is remembered (false = Play, true = Shuffle) and runs once the list is whole.
-    var pendingStart by remember(page.browseId) { mutableStateOf<Boolean?>(null) }
+    // read. Play and Shuffle start at once with what is there; the songs that arrive later are
+    // added to the end of the queue (false = Play, true = Shuffle, null = nothing waiting).
+    var pendingTopUp by remember(page.browseId) { mutableStateOf<Pair<Boolean, Set<String>>?>(null) }
     val latestSongs by rememberUpdatedState(songs)
-    val toastContext = LocalContext.current
     val startArtist: (Boolean) -> Unit = { shuffle ->
-        if (page.songsComplete) {
-            if (shuffle) onShuffle(latestSongs) else onPlay(latestSongs)
-        } else {
-            pendingStart = shuffle
-            Toast.makeText(toastContext, R.string.artist_loading_all_songs, Toast.LENGTH_SHORT).show()
+        val now = latestSongs
+        if (!page.songsComplete && now.isNotEmpty()) {
+            pendingTopUp = shuffle to now.map { it.videoId }.toSet()
         }
+        if (shuffle) onShuffle(now) else onPlay(now)
     }
-    LaunchedEffect(page.songsComplete, pendingStart) {
-        val shuffle = pendingStart
-        if (page.songsComplete && shuffle != null) {
-            pendingStart = null
-            if (shuffle) onShuffle(latestSongs) else onPlay(latestSongs)
+    LaunchedEffect(page.songsComplete, pendingTopUp) {
+        val waiting = pendingTopUp
+        if (page.songsComplete && waiting != null) {
+            pendingTopUp = null
+            val (shuffle, started) = waiting
+            val rest = latestSongs.filterNot { it.videoId in started }
+            if (rest.isNotEmpty()) onAppendToQueue(if (shuffle) rest.shuffled() else rest)
         }
     }
     // Apple Music's hero photo and title logo for this artist, found by name and
