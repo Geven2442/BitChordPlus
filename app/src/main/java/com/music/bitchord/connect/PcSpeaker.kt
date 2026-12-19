@@ -202,12 +202,32 @@ internal class PcSpeaker(
             requestedAt = SystemClock.elapsedRealtime()
             control(Control("jump", id = item.mediaId, index = at))
         } else {
-            load(player, 0L, play = wantsPlay || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+            val play = wantsPlay || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+            player.pause()
+            player.stop()
+            load(player, 0L, play = play)
         }
     }
 
     override fun onLocalQueueChanged() {
         if (!active) return
+        // A song picked on the phone replaces the queue: the playing track is one the
+        // desktop was never sent. Sending only the new Queue would leave the desktop on
+        // its old track, and its next report would pull the phone straight back to it
+        // (the pick flashed and reverted). It has to be a Load.
+        val player = localPlayer()
+        val playing = player?.currentMediaItem
+        if (player != null && playing != null && !loading && isPortable(playing.mediaId) &&
+            playing.mediaId != status?.track?.id && playing.mediaId !in sentWindow()
+        ) {
+            val play = wantsPlay || player.playWhenReady
+            // Silenced before anything else: the desktop is the speaker, and a phone
+            // player left running for even a moment is the crackle heard on a switch.
+            player.pause()
+            player.stop()
+            load(player, 0L, play = play)
+            return
+        }
         // Shuffle pressed here: the desktop shows it, and the new order follows as a Queue.
         val shuffle = QueueShuffle.enabled.value
         if (status != null && status?.shuffle != shuffle && !loading) {
