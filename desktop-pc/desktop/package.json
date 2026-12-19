@@ -1,7 +1,7 @@
 {
   "name": "@bitchord/desktop",
   "private": true,
-  "version": "1.11.2",
+  "version": "1.11.3",
   "description": "BitChord+ 電腦版（基於官方 BitChord 電腦版 v1.11.0）",
   "author": "Geven2442 <https://github.com/Geven2442>",
   "homepage": "https://bitchord.in",

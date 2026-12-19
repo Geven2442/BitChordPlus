@@ -17,6 +17,11 @@ const song = (name: string, artistName: string, albumName: string, url = '') => 
 describe('Apple motion artwork matching', () => {
   it('folds accents, case and punctuation, and keeps only a-z0-9 as the phone does', () => {
     expect(normalizeForMatch('Beyoncé - CRAZY IN LOVE (feat. JAY-Z)')).toBe('beyonce crazy in love feat jay z');
+    // CJK names must survive folding, or every Chinese/Japanese/Korean artist is rejected as "no artist".
+    expect(normalizeForMatch('周杰倫')).toBe('周杰倫');
+    expect(normalizeForMatch('少了你的冬天 (Live)')).toBe('少了你的冬天 live');
+    expect(normalizeForMatch('오마이걸')).not.toBe('');
+    expect(splitArtists('艾薇 & 周杰倫')).toEqual(['艾薇', '周杰倫']);
   });
 
   it('splits credit lines on every separator the services use', () => {
