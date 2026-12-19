@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { useParty } from '@/party/useParty';
 import { useConnect } from '@/connect/session';
+import { useSoftwareUpdate } from '@/shell/softwareUpdate';
 import { settingsUi } from './settingsStyles';
 
 export function Glyph({ Icon, color, ink }: { Icon: ComponentType<{ size?: number }>; color: string; ink?: string }) {
@@ -70,6 +71,7 @@ const COLOPHON_LINKS = [
 /** Main settings page, mirroring the Android SettingsSheet layout. */
 export default function SettingsPage() {
   const party = useParty();
+  const appVersion = useSoftwareUpdate()?.currentVersion ?? null;
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const match = (title: string) => !q || title.toLowerCase().includes(q);
@@ -163,6 +165,7 @@ export default function SettingsPage() {
           <footer className="mt-6 mb-2 text-center type-caption-1 leading-[18px] text-secondary">
             <p className="flex flex-wrap items-center justify-center gap-x-2">
               <span>BitChord Desktop</span>
+              {appVersion && <span>v{appVersion}</span>}
               {COLOPHON_LINKS.map((link) => (
                 <a
                   key={link.label}
