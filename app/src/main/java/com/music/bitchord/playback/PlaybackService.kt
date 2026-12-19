@@ -1615,7 +1615,38 @@ class PlaybackService : MediaLibraryService() {
                 // its old seed memoized. Detect that state at its source and
                 // make the current track eligible for a fresh load.
                 refreshAutoplayIfQueueEmpty()
+                scheduleAutoplayDedupe()
             }
+        }
+    }
+
+    private var autoplayDedupeQueued = false
+
+    /**
+     * AutoPlay's tail can end up holding one song twice — its audio and its music video
+     * under different ids, or a video the music-only conversion has since turned into the
+     * song that is already queued. However they got there, only the first stays: a later
+     * AutoPlay row that repeats the playing track or an earlier row is dropped. Rows the
+     * listener queued themselves are never touched.
+     */
+    private fun scheduleAutoplayDedupe() {
+        if (autoplayDedupeQueued) return
+        autoplayDedupeQueued = true
+        scope.launch {
+            autoplayDedupeQueued = false
+            val exoPlayer = player ?: return@launch
+            if (ListenTogether.state.value.inParty) return@launch
+            val current = exoPlayer.currentMediaItemIndex
+            if (current < 0 || current >= exoPlayer.mediaItemCount) return@launch
+            val kept = mutableListOf(exoPlayer.getMediaItemAt(current).toSong())
+            val repeats = mutableListOf<Int>()
+            for (i in current + 1 until exoPlayer.mediaItemCount) {
+                val item = exoPlayer.getMediaItemAt(i)
+                val song = item.toSong()
+                val repeat = kept.any { QueueBuilder.isSameRecording(it, song) || QueueBuilder.isSameTitle(it, song) }
+                if (repeat && item.fromAutoplay) repeats += i else kept += song
+            }
+            repeats.asReversed().forEach { exoPlayer.removeMediaItem(it) }
         }
     }
 
