@@ -196,11 +196,49 @@ export function normalizeForMatch(text: string): string {
     .trim();
 }
 
+/**
+ * Folding for clip matching that keeps every script's letters and folds full/half width (NFKC),
+ * like the phone's canvasKey. An empty key never matches anything.
+ */
+export function canvasKey(text: string): string {
+  return text
+    .normalize('NFKC')
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Apple names every EP "<name> - EP" and every single "<name> - Single"; other stores leave the label off. */
+const RELEASE_TYPE_SUFFIX = /(?:\s*[-\u2013\u2014]\s*|\s*[(\[]\s*)(?:ep|single|lp|mini album)\s*[)\]]?\s*$/i;
+export const withoutReleaseType = (text: string): string => text.trim().replace(RELEASE_TYPE_SUFFIX, '');
+
+/** A trailing edition tag taken off: "(Deluxe)", "(Taylor's Version)", "[Expanded]" ... */
+const EDITION_SUFFIX =
+  /\s*[(\[\-\u2013\u2014]\s*(?:[^()[\]]*\b(?:version|deluxe|edition|remaster(?:ed)?|expanded|anniversary|bonus|special|explicit|clean|mono|stereo)\b[^()[\]]*)\s*[)\]]?\s*$/i;
+export const withoutEdition = (text: string): string => text.trim().replace(EDITION_SUFFIX, '').trim() || text;
+
+/** Equal canvas keys, or equal Latin-only keys when one side is written in Latin letters only. */
+export function sameName(a: string, b: string): boolean {
+  const ka = canvasKey(a);
+  const kb = canvasKey(b);
+  if (!ka || !kb) return false;
+  if (ka === kb) return true;
+  const la = normalizeForMatch(a);
+  const lb = normalizeForMatch(b);
+  return (ka === la || kb === lb) && la !== '' && la === lb;
+}
+
+export const sameRelease = (a: string, b: string): boolean => sameName(withoutReleaseType(a), withoutReleaseType(b));
+
 const ARTIST_SEPARATORS = /(?:\s*,\s*|\s*&\s*|\s+×\s+|\s+x\s+|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b)/i;
 
 /** One credit line into its artists: every service picks its own separator (splitArtists). */
 export function splitArtists(raw: string): string[] {
-  return raw.split(ARTIST_SEPARATORS).map(normalizeForMatch).filter(Boolean);
+  return raw.split(ARTIST_SEPARATORS).map(canvasKey).filter(Boolean);
 }
 
 /**
@@ -213,12 +251,24 @@ export function matches(
   wantArtist: string,
   wantAlbum: string | null,
 ): boolean {
-  const titleOk = found.title === null || !wantTitle.trim() || normalizeForMatch(found.title) === normalizeForMatch(wantTitle);
+  // A store often adds an edition tag the other side lacks, so a title differing only by one is the same song.
+  const titleOk =
+    found.title === null ||
+    !wantTitle.trim() ||
+    sameName(found.title, wantTitle) ||
+    sameName(withoutEdition(found.title), withoutEdition(wantTitle));
   const wanted = splitArtists(wantArtist);
   const ours = splitArtists(found.artist ?? '');
   const artistOk =
-    found.artist === null || !wantArtist.trim() || (wanted.length > 0 && ours.length > 0 && wanted.every((w) => ours.includes(w)));
-  const albumOk = !found.album?.trim() || !wantAlbum?.trim() || normalizeForMatch(found.album) === normalizeForMatch(wantAlbum);
+    found.artist === null ||
+    !wantArtist.trim() ||
+    (wanted.length > 0 && ours.length > 0 && wanted.every((w) => ours.some((o) => sameName(o, w))));
+  // Apple's "<name> - EP" / "- Single" against the plain name, and edition tags, must not turn a clip away.
+  const albumOk =
+    !found.album?.trim() ||
+    !wantAlbum?.trim() ||
+    sameRelease(found.album, wantAlbum) ||
+    sameRelease(withoutEdition(found.album), withoutEdition(wantAlbum));
   return titleOk && artistOk && albumOk;
 }
 
@@ -240,21 +290,23 @@ export function score(hit: Json, title: string, artist: string, album: string | 
   const wanted = splitArtists(artist);
   const credited = splitArtists(hitArtist);
   if (!wanted.length || !credited.length) return null;
-  if (!wanted.every((want) => credited.includes(want))) return null;
+  if (!wanted.every((want) => credited.some((c) => sameName(c, want)))) return null;
 
   let total = 10;
-  const wantTitle = normalizeForMatch(title);
-  const hitTitle = normalizeForMatch(hitName);
-  if (hitTitle === wantTitle) total += 15;
-  else if (hitTitle.includes(wantTitle) || wantTitle.includes(hitTitle)) total += 7;
+  const wantTitle = canvasKey(albumIsSelf ? withoutReleaseType(title) : title);
+  const hitTitle = canvasKey(albumIsSelf ? withoutReleaseType(hitName) : hitName);
+  const sameTitle = albumIsSelf ? sameRelease(hitName, title) : sameName(hitName, title);
+  if (sameTitle) total += 15;
+  // Never on an empty key: '' is contained in everything.
+  else if (wantTitle && hitTitle && (hitTitle.includes(wantTitle) || wantTitle.includes(hitTitle))) total += 7;
   // Same artist, different song: exactly the mismatch that has to be kept out.
   else total -= 10;
 
   if (album && hitAlbum) {
-    const wantAlbum = normalizeForMatch(album);
-    const gotAlbum = normalizeForMatch(hitAlbum);
-    if (gotAlbum === wantAlbum) total += 20;
-    else if (gotAlbum.includes(wantAlbum) || wantAlbum.includes(gotAlbum)) total += 10;
+    const wantAlbum = canvasKey(withoutReleaseType(album));
+    const gotAlbum = canvasKey(withoutReleaseType(hitAlbum));
+    if (sameRelease(hitAlbum, album)) total += 20;
+    else if (wantAlbum && gotAlbum && (gotAlbum.includes(wantAlbum) || wantAlbum.includes(gotAlbum))) total += 10;
   }
 
   // A "(Deluxe)" or "(Remastered)" on one side only is a different master, and often a different clip.

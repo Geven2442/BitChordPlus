@@ -19,6 +19,11 @@ describe('Apple motion artwork matching', () => {
     expect(normalizeForMatch('Beyoncé - CRAZY IN LOVE (feat. JAY-Z)')).toBe('beyonce crazy in love feat jay z');
     // CJK names must survive folding, or every Chinese/Japanese/Korean artist is rejected as "no artist".
     expect(normalizeForMatch('周杰倫')).toBe('周杰倫');
+    // Apple lists a single as "<name> - Single": it is still the same release.
+    expect(matches({ title: 'DESERVE', artist: 'BABYMONSTER', album: 'DESERVE - Single' }, 'DESERVE', 'BABYMONSTER', 'DESERVE')).toBe(true);
+    expect(matches({ title: 'LOCKED IN', artist: 'BABYMONSTER', album: '춤 (CHOOM) - EP' }, 'LOCKED IN', 'BABYMONSTER', '춤 (CHOOM)')).toBe(true);
+    expect(matches({ title: 'Blank Space', artist: 'Taylor Swift', album: '1989 (Taylor\'s Version)' }, 'Blank Space', 'Taylor Swift', '1989 (Deluxe)')).toBe(true);
+    expect(matches({ title: 'Other', artist: 'BABYMONSTER', album: 'DESERVE - Single' }, 'DESERVE', 'BABYMONSTER', 'DESERVE')).toBe(false);
     expect(normalizeForMatch('少了你的冬天 (Live)')).toBe('少了你的冬天 live');
     expect(normalizeForMatch('오마이걸')).not.toBe('');
     expect(splitArtists('艾薇 & 周杰倫')).toEqual(['艾薇', '周杰倫']);

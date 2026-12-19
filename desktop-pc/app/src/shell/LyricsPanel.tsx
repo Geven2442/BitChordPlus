@@ -25,6 +25,9 @@ import { setKaraokeSingable, useKaraoke } from '@/playback/karaoke/store';
 import { getAudio, getAudioOutputDelaySec, getPlayhead, isRemote, usePlayer } from '@/state/player';
 import { KaraokeControl, KaraokeNote } from './KaraokeControl';
 import { LyricsSettings } from './LyricsSettings';
+import { installTranslationTarget } from '@/lyrics/translationTarget';
+
+installTranslationTarget();
 
 type AmLyricsElement = HTMLElement & {
   currentTime: number;
