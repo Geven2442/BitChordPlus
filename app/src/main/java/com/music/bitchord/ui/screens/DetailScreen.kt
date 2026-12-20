@@ -438,7 +438,7 @@ fun DetailScreen(
             pendingTopUp = null
             val (shuffle, started) = waiting
             val rest = latestSongs.filterNot { it.videoId in started }
-            if (rest.isNotEmpty()) onAppendToQueue(if (shuffle) rest.shuffled() else rest)
+            if (rest.isNotEmpty()) onAppendToQueue(rest)
         }
     }
     // Apple Music's hero photo and title logo for this artist, found by name and
