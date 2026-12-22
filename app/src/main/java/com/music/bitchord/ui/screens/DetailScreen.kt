@@ -69,7 +69,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -317,8 +316,6 @@ fun DetailScreen(
     onShuffle: (List<Song>) -> Unit,
     /** The Play button: the songs from the top, in order. */
     onPlay: (List<Song>) -> Unit,
-    /** Adds songs to the end of the queue: an artist's late-arriving songs after an early start. */
-    onAppendToQueue: (List<Song>) -> Unit = {},
     onSectionItemClick: (ShelfItem) -> Unit,
     onArtistClick: (String, String) -> Unit,
     onAddSuggested: (Song) -> Unit,
@@ -420,27 +417,6 @@ fun DetailScreen(
     // item; it is read off the album once, as soon as the card is known.
     val topReleaseId = if (isArtist) page.sections.topRelease()?.browseId else null
     LaunchedEffect(topReleaseId) { topReleaseId?.let { onLoadReleaseLibrary?.invoke(it) } }
-    // An artist page shows a handful of songs while the whole catalogue is still being
-    // read. Play and Shuffle start at once with what is there; the songs that arrive later are
-    // added to the end of the queue (false = Play, true = Shuffle, null = nothing waiting).
-    var pendingTopUp by remember(page.browseId) { mutableStateOf<Pair<Boolean, Set<String>>?>(null) }
-    val latestSongs by rememberUpdatedState(songs)
-    val startArtist: (Boolean) -> Unit = { shuffle ->
-        val now = latestSongs
-        if (!page.songsComplete && now.isNotEmpty()) {
-            pendingTopUp = shuffle to now.map { it.videoId }.toSet()
-        }
-        if (shuffle) onShuffle(now) else onPlay(now)
-    }
-    LaunchedEffect(page.songsComplete, pendingTopUp) {
-        val waiting = pendingTopUp
-        if (page.songsComplete && waiting != null) {
-            pendingTopUp = null
-            val (shuffle, started) = waiting
-            val rest = latestSongs.filterNot { it.videoId in started }
-            if (rest.isNotEmpty()) onAppendToQueue(rest)
-        }
-    }
     // Apple Music's hero photo and title logo for this artist, found by name and
     // confirmed by a shared title in both catalogues — so it waits for the
     // page's songs. Null until (and unless) it arrives; the YouTube header
@@ -682,8 +658,8 @@ fun DetailScreen(
             if (songs.isNotEmpty() && isArtist) {
                 item(key = "actions") {
                     ActionRow(
-                        onPlay = { startArtist(false) },
-                        onShuffle = { startArtist(true) },
+                        onPlay = { onPlay(songs) },
+                        onShuffle = { onShuffle(songs) },
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,

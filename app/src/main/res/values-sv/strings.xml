@@ -626,7 +626,6 @@
     <string name="name">Namn</string>
     <string name="no_playlists_yet">Inga spellistor ännu. Använd raden ovan för att skapa en.</string>
     <string name="no_tracks_here">Inga spår här</string>
-    <string name="artist_loading_all_songs">Läser in alla låtar, sedan spelas de upp…</string>
     <string name="not_connected">Inte ansluten</string>
     <string name="one_hour">1 timme</string>
     <string name="open_album">Öppna album</string>

@@ -452,7 +452,6 @@
     <string name="name">Ad</string>
     <string name="no_playlists_yet">Henüz çalma listesi yok. Bir tane oluşturmak için yukarıdaki satırı kullan.</string>
     <string name="no_tracks_here">Burada parça yok</string>
-    <string name="artist_loading_all_songs">Tüm şarkılar yükleniyor, ardından çalınacak…</string>
     <string name="not_connected">Bağlı değil</string>
     <string name="one_hour">1 saat</string>
     <string name="open_album">Albümü aç</string>

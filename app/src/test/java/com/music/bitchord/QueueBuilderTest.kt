@@ -242,4 +242,15 @@ class QueueBuilderTest {
         )
         assertEquals(listOf("c"), extra.map { it.videoId })
     }
+
+    @Test
+    fun `an upload titled with its artist is the plain song`() {
+        val plain = song("a", "如果還能重來", "PPlin 林芃逸")
+        val upload = video("b", "PPLin 林芃逸 - 如果還能重來(Official Music Video)", "PPlin 林芃逸")
+        assertTrue(QueueBuilder.isSameTitle(plain, upload))
+        assertTrue(QueueBuilder.isSameTitle(upload, plain))
+        assertTrue(QueueBuilder.isSameTitle(song("c", "晴天", "周杰倫"), video("d", "周杰倫 - 晴天 (Official MV)", "周杰倫")))
+        assertFalse(QueueBuilder.isSameTitle(song("e", "Remix", "X"), song("f", "晴天 - Remix", "周杰倫")))
+        assertFalse(QueueBuilder.isSameTitle(plain, song("g", "PPLin 林芃逸 - 另一首歌", "PPlin 林芃逸")))
+    }
 }

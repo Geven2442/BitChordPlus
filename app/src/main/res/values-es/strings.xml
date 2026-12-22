@@ -436,7 +436,6 @@
     <string name="name">Nombre</string>
     <string name="no_playlists_yet">Todavía no hay playlists. Usa la fila superior para crear una.</string>
     <string name="no_tracks_here">No hay canciones aquí</string>
-    <string name="artist_loading_all_songs">Cargando todas las canciones y luego reproduciendo…</string>
     <string name="not_connected">Sin conexión</string>
     <string name="one_hour">1 hora</string>
     <string name="open_album">Abrir álbum</string>

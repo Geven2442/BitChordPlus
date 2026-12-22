@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.ui.screens.sortedForDetail
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -1625,9 +1626,8 @@ class PlaybackService : MediaLibraryService() {
     /**
      * AutoPlay's tail can end up holding one song twice — its audio and its music video
      * under different ids, or a video the music-only conversion has since turned into the
-     * song that is already queued. However they got there, only the first stays: a later
-     * AutoPlay row that repeats the playing track or an earlier row is dropped. Rows the
-     * listener queued themselves are never touched.
+     * song that is already queued. However they got there, one stays, the song rather than
+     * its video where AutoPlay brought both. Rows the listener queued are never touched.
      */
     private fun scheduleAutoplayDedupe() {
         if (autoplayDedupeQueued) return
@@ -1635,17 +1635,12 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             autoplayDedupeQueued = false
             val exoPlayer = player ?: return@launch
-            if (ListenTogether.state.value.inParty) return@launch
+            if (ListenTogether.state.value.inParty || crossfade?.isTransitioning() == true) return@launch
             val current = exoPlayer.currentMediaItemIndex
             if (current < 0 || current >= exoPlayer.mediaItemCount) return@launch
-            val kept = mutableListOf(exoPlayer.getMediaItemAt(current).toSong())
-            val repeats = mutableListOf<Int>()
-            for (i in current + 1 until exoPlayer.mediaItemCount) {
-                val item = exoPlayer.getMediaItemAt(i)
-                val song = item.toSong()
-                val repeat = kept.any { QueueBuilder.isSameRecording(it, song) || QueueBuilder.isSameTitle(it, song) }
-                if (repeat && item.fromAutoplay) repeats += i else kept += song
-            }
+            val repeats = autoplayRepeats(
+                (current until exoPlayer.mediaItemCount).map { exoPlayer.getMediaItemAt(it).toSong() },
+            ).map { it + current }
             repeats.asReversed().forEach { exoPlayer.removeMediaItem(it) }
         }
     }
@@ -4279,8 +4274,13 @@ class PlaybackService : MediaLibraryService() {
             var failures = 0
             while (isActive && boundedContextToken == contextToken) {
                 val request = boundedContextRegistry.claimContinuation(contextToken) ?: return@launch
-                val page = withContext(Dispatchers.IO) {
-                    YtMusicRepository.moreSongs(request.continuationToken).getOrNull()
+                val artist = ArtistSongs.targetOf(request.continuationToken)
+                val page = if (artist != null) {
+                    artistSongsPage(artist, contextToken)
+                } else {
+                    withContext(Dispatchers.IO) {
+                        YtMusicRepository.moreSongs(request.continuationToken).getOrNull()
+                    }
                 }
                 if (page == null) {
                     // fail() leaves the token claimable. A single dropped
@@ -4309,8 +4309,28 @@ class PlaybackService : MediaLibraryService() {
                     request,
                     ContinuationPage(songs = songs, continuationToken = page.continuation),
                 )
-                if (result.status != ContinuationResultStatus.COMPLETED) return@launch
+                if (result.status != ContinuationResultStatus.COMPLETED) {
+                    // An artist with nothing beyond the landing page: the list is whole now,
+                    // so AutoPlay may follow it without waiting for the next track change.
+                    if (artist != null) loadAutoplayForCurrentTrack()
+                    return@launch
+                }
             }
+        }
+    }
+
+    /** The rest of an artist's songs for the context that started from their landing page. */
+    private suspend fun artistSongsPage(
+        artist: ArtistSongs.Target,
+        contextToken: String,
+    ): YtMusicRepository.SongPage? {
+        val page = ArtistSongs.page(artist.browseId).getOrNull() ?: return null
+        val started = boundedContextRegistry.snapshot()
+            ?.takeIf { it.contextToken == contextToken }?.songs.orEmpty()
+        return withContext(Dispatchers.Default) {
+            val rest = ArtistSongs.remaining(started, page.songs.sortedForDetail(artist.sort))
+                .map { it.copy(thumbnailUrl = it.thumbnailUrl ?: page.thumbnailUrl) }
+            YtMusicRepository.SongPage(rest, null)
         }
     }
 
@@ -4600,7 +4620,9 @@ class PlaybackService : MediaLibraryService() {
                             (latestPlayer.currentMediaItemIndex + 1 until latestPlayer.mediaItemCount)
                                 .count { latestPlayer.getMediaItemAt(it).fromAutoplay }
                         val fresh = resolved
-                            .filterNot { song -> queuedNow.any { QueueBuilder.isSameRecording(it, song) } }
+                            .filterNot { song ->
+                                queuedNow.any { QueueBuilder.isSameRecording(it, song) || QueueBuilder.isSameTitle(it, song) }
+                            }
                             .take(room.coerceAtLeast(0))
                         if (fresh.isNotEmpty()) latestPlayer.addMediaItems(fresh.map { it.toMediaItem() })
                     }

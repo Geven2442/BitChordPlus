@@ -244,6 +244,7 @@ import com.music.bitchord.playback.loadAutoplayTracks
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.playback.BoundedQueuePlanner
 import com.music.bitchord.playback.playBoundedContext
+import com.music.bitchord.playback.ArtistSongs
 import com.music.bitchord.playback.contextEntryKey
 import com.music.bitchord.playback.toMediaItem
 import com.music.bitchord.playback.toSong
@@ -3554,12 +3555,19 @@ private fun BitChordApp(
                                 val queueIndex = selected?.let { tapped ->
                                     queue.indexOfFirst { it.contextEntryKey() == tapped.contextEntryKey() }
                                 }?.takeIf { it >= 0 } ?: index
+                                // Only an artist's first few songs so far: the service
+                                // reads the rest in behind them.
+                                val artistRest = page.type == BrowseType.ARTIST && !page.songsComplete
                                 playFrom(
                                     queue,
                                     queueIndex.coerceIn(queue.indices),
                                     source,
-                                    boundedContext = useBounded,
-                                    continuationToken = latestPage?.continuation ?: page.continuation,
+                                    boundedContext = useBounded || artistRest,
+                                    continuationToken = if (artistRest) {
+                                        ArtistSongs.tokenFor(page.browseId, songSort)
+                                    } else {
+                                        latestPage?.continuation ?: page.continuation
+                                    },
                                 )
                             }
                             // This page's songs being rearranged, drawn in place of its list.
@@ -3601,7 +3609,6 @@ private fun BitChordApp(
                                         playDetailSongs(songs, songs.indices.random())
                                     }
                                 },
-                                onAppendToQueue = addSongsToQueue,
                                 onSectionItemClick = { item ->
                                     val video = shelfSong(item)?.takeIf { item.browseId == null }
                                     if (video != null) {

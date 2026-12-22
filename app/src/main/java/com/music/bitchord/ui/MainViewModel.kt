@@ -3125,7 +3125,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // answers. It starts at once, and the artist's own landing page (one
             // request) goes up first so the page is not a spinner until then.
             val fullArtist = if (local == null && resolved == BrowseType.ARTIST) {
-                async { YtMusicRepository.artistPage(browseId) }
+                async { com.music.bitchord.playback.ArtistSongs.page(browseId) }
             } else {
                 null
             }
@@ -3139,7 +3139,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             if (it.browseId == browseId && it.songs is UiState.Loading) {
                                 it.copy(
                                     songs = UiState.Success(page.songs.withArtwork(thumbnailUrl ?: page.thumbnailUrl)),
-                                    // Only the landing page's few songs so far; Play waits for the rest.
+                                    // Only the landing page's few songs so far; a queue started now
+                                    // has the rest read into it (see ArtistSongs).
                                     songsComplete = false,
                                     sections = page.sections,
                                     thumbnailUrl = page.thumbnailUrl ?: it.thumbnailUrl,

@@ -656,7 +656,6 @@
     <string name="name">نام</string>
     <string name="no_playlists_yet">هنوز لیست پخشی نیست. از ردیف بالا برای ساخت یکی استفاده کنید.</string>
     <string name="no_tracks_here">قطعه‌ای اینجا نیست</string>
-    <string name="artist_loading_all_songs">در حال بارگذاری همه آهنگ‌ها، سپس پخش…</string>
     <string name="not_connected">متصل نیست</string>
     <string name="one_hour">۱ ساعت</string>
     <string name="open_album">باز کردن آلبوم</string>

@@ -95,10 +95,26 @@ object QueueBuilder {
      * cover markers stay in [normalisedTitle], so those remain separate tracks.
      */
     fun isSameTitle(a: Song, b: Song): Boolean {
-        val title = foldedTitle(a.title)
-        if (title.isNotEmpty() && title == foldedTitle(b.title)) return true
-        val left = coreKey(a.title) ?: return false
-        return left == coreKey(b.title)
+        val left = nameKeys(a)
+        return nameKeys(b).any { it in left }
+    }
+
+    /**
+     * Every way [song]'s own name can be read off its title: as it stands, without the
+     * artist an upload puts in front ("PPLin 林芃逸 - 如果還能重來(Official Music Video)"
+     * is "如果還能重來"), and out of a Chinese frame (see [coreKey]). One in common is
+     * enough, so the dressed-up upload meets the plain catalogue title.
+     */
+    private fun nameKeys(song: Song): Set<String> {
+        fun key(title: String) = foldedTitle(title).replace(" ", "")
+        val keys = mutableSetOf(key(song.title))
+        val head = key(song.title.substringBefore(" - ", ""))
+        val tail = song.title.substringAfter(" - ", "")
+        if (head.isNotEmpty() && tail.isNotEmpty() && artistSet(song.artist).any { key(it) == head }) {
+            keys += key(tail)
+        }
+        coreKey(song.title)?.let { keys += it }
+        return keys.filterTo(mutableSetOf()) { it.isNotEmpty() }
     }
 
     /**
@@ -183,10 +199,10 @@ object QueueBuilder {
         .toSet()
 
     private val NOISE = Regex(
-        """\((?:official|lyric|lyrics|lyrical|audio|video|visuali[sz]er|full song|hd|4k)[^)]*\)""" +
+        """\((?:official|lyric|lyrics|lyrical|audio|video|visuali[sz]er|full song|hd|4k|mv|m/v)[^)]*\)""" +
             """|\(from[^)]*\)""" +
             """|\[[^]]*]""" +
-            """|\b(?:official (?:video|audio|music video)|lyrical video|full video|4k video)\b""",
+            """|\b(?:official (?:video|audio|music video|mv|m/v)|lyrical video|full video|4k video)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val TOPIC = Regex("""\s*-\s*topic\b""", RegexOption.IGNORE_CASE)

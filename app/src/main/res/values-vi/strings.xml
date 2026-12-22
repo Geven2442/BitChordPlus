@@ -459,7 +459,6 @@
     <string name="name">Tên</string>
     <string name="no_playlists_yet">Chưa có danh sách phát nào. Dùng hàng bên trên để tạo danh sách phát.</string>
     <string name="no_tracks_here">Không có bản nhạc nào ở đây</string>
-    <string name="artist_loading_all_songs">Đang tải tất cả bài hát, rồi sẽ phát…</string>
     <string name="not_connected">Chưa kết nối</string>
     <string name="one_hour">1 giờ</string>
     <string name="open_album">Mở album</string>

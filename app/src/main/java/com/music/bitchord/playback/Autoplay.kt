@@ -125,6 +125,31 @@ suspend fun loadAutoplayTracks(
     })
 }
 
+/**
+ * Rows of [rows] (the playing track first, then what follows it) to drop because AutoPlay
+ * brought a song that is already there, ascending. Between an AutoPlay video and the AutoPlay
+ * audio of the same song, the video goes. The playing track and the listener's rows never do.
+ */
+internal fun autoplayRepeats(rows: List<Song>): List<Int> {
+    val kept = mutableListOf<Int>()
+    val dropped = mutableListOf<Int>()
+    for ((i, song) in rows.withIndex()) {
+        val twin = kept.firstOrNull {
+            QueueBuilder.isSameRecording(rows[it], song) || QueueBuilder.isSameTitle(rows[it], song)
+        }
+        if (i == 0 || twin == null || song.queueTier != QueueTier.AUTOPLAY) {
+            kept += i
+        } else if (twin != 0 && rows[twin].queueTier == QueueTier.AUTOPLAY && rows[twin].isVideo && !song.isVideo) {
+            kept -= twin
+            dropped += twin
+            kept += i
+        } else {
+            dropped += i
+        }
+    }
+    return dropped.sorted()
+}
+
 /** Words that mark a backing track, which is never a good thing to be played on after a song. */
 private val BACKING_MARKERS = listOf(
     "伴奏", "instrumental", "inst.", "karaoke", "ktv", "off vocal", "off-vocal", "backing track", "純音樂", "纯音乐",
