@@ -155,5 +155,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *.exe *.AppImage *.deb SHA256SUMS
           else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BitChord+ 電腦版 $version" --notes-file notes.md *.exe *.AppImage *.deb SHA256SUMS
+            gh release create "$TAG" --latest=false --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BitChord+ 電腦版 $version" --notes-file notes.md *.exe *.AppImage *.deb SHA256SUMS
           fi
