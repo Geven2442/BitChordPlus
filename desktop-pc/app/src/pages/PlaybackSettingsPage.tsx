@@ -1,4 +1,4 @@
-import { AudioLines, AudioWaveform, Gauge, ListMusic, MonitorSmartphone, RefreshCw, Speaker } from 'lucide-react';
+import { AudioLines, AudioWaveform, Disc3, Gauge, ListMusic, MonitorSmartphone, RefreshCw, Speaker } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { Select } from '@/components/Select';
@@ -19,7 +19,9 @@ import { AUTOMIX_BARS } from '@/playback/automix/choices';
 import { useTurnOnAutomix } from '@/shell/AutomixWarning';
 import { BitPerfectMark } from '@/shell/QualityBadge';
 import { CROSSFADE_CHOICES, usePlayer } from '@/state/player';
+import { useKaraoke } from '@/playback/karaoke/store';
 import { Toggle } from './IntegrationSettings';
+import { KaraokeToggle, ModelsRow } from './ModelSettings';
 import { settingsUi } from './settingsStyles';
 
 const AUTO_EXTERNAL_VALUE = '__auto__';
@@ -36,10 +38,12 @@ export default function PlaybackSettingsPage() {
   const crossfadeSec = usePlayer((s) => s.crossfadeSec);
   const automix = usePlayer((s) => s.automix);
   const automixBars = usePlayer((s) => s.automixBars);
+  const automixSameAlbum = usePlayer((s) => s.automixSameAlbum);
   const showNerdStats = usePlayer((s) => s.showNerdStats);
   const syncSong = usePlayer((s) => s.syncSong);
-  const { setAutoplay, setCrossfade, setAutomixBars, setShowNerdStats, setSyncSong } = usePlayer.getState();
+  const { setAutoplay, setCrossfade, setAutomix, setAutomixBars, setAutomixSameAlbum, setShowNerdStats, setSyncSong } = usePlayer.getState();
   const automixWarning = useTurnOnAutomix();
+  const karaokeOn = useKaraoke((s) => s.on);
 
   const settings = useDesktopSettings();
   const set = useSetDesktopSettings();
@@ -111,6 +115,8 @@ export default function PlaybackSettingsPage() {
   // In a Listen Together party every track change is a straight cut (state/player.ts, syncPartyMixing).
   const inParty = useParty((state) => !!state.code);
   const mixingHeld = mixerBypassed || inParty;
+  // Automix overrides the crossfade length, so that row greys out while it is on.
+  const crossfadeHeld = mixingHeld || automix;
 
   const reloadForModeSwitch = () => {
     void import('@/state/player').then((m) => m.rebindAudioOutputMode());
@@ -129,7 +135,7 @@ export default function PlaybackSettingsPage() {
             onChange={setAutoplay}
           />
           <label
-            className={`${settingsUi.controlRow} ${mixingHeld ? 'cursor-not-allowed opacity-50 hover:bg-transparent' : ''}`}
+            className={`${settingsUi.controlRow} ${crossfadeHeld ? 'cursor-not-allowed opacity-50 hover:bg-transparent' : ''}`}
           >
             <span className={settingsUi.rowIcon} aria-hidden="true">
               <AudioLines size={18} />
@@ -138,21 +144,32 @@ export default function PlaybackSettingsPage() {
               <span>Crossfade</span>
               {mixerBypassed ? (
                 <span className={settingsUi.rowDetail}>Unavailable while Bit-Perfect DAC output is active</span>
+              ) : inParty ? (
+                <span className={settingsUi.rowDetail}>Off during a Listen Together party, so everyone changes track together</span>
               ) : (
-                inParty && <span className={settingsUi.rowDetail}>Off during a Listen Together party, so everyone changes track together</span>
+                automix && <span className={settingsUi.rowDetail}>Not used while Automix is on</span>
               )}
             </span>
-            <Select<number | 'automix'>
+            <Select<number>
               label="Crossfade"
-              value={automix ? 'automix' : crossfadeSec}
-              disabled={mixingHeld}
-              options={[
-                ...CROSSFADE_CHOICES.map((seconds) => ({ value: seconds, label: seconds === 0 ? 'Off' : `${seconds} seconds` })),
-                { value: 'automix', label: 'Automix' },
-              ]}
-              onChange={(value) => (value === 'automix' ? automixWarning.turnOn() : setCrossfade(value))}
+              value={crossfadeSec}
+              disabled={crossfadeHeld}
+              options={CROSSFADE_CHOICES.map((seconds) => ({ value: seconds, label: seconds === 0 ? 'Off' : `${seconds} seconds` }))}
+              onChange={setCrossfade}
             />
           </label>
+          <Toggle
+            label="Automix"
+            detail={
+              karaokeOn && automix
+                ? 'Stopped while Karaoke is on.'
+                : 'Beat-matched DJ blends between songs. Overrides Crossfade.'
+            }
+            icon={<AudioWaveform size={18} />}
+            checked={automix}
+            disabled={mixingHeld}
+            onChange={(on) => (on ? automixWarning.turnOn() : setAutomix(false))}
+          />
           {automixWarning.dialog}
           {automix && (
             <label
@@ -178,6 +195,18 @@ export default function PlaybackSettingsPage() {
               />
             </label>
           )}
+          {automix && (
+            <Toggle
+              label="Mix Album Tracks"
+              detail="Off: songs in a row from one album play straight into each other, as the album was made. On: they get a DJ mix too."
+              icon={<Disc3 size={18} />}
+              checked={automixSameAlbum}
+              disabled={mixingHeld}
+              onChange={setAutomixSameAlbum}
+            />
+          )}
+          <KaraokeToggle />
+          <ModelsRow />
           <Toggle
             label="Show Stats for Nerds"
             detail="Codec, bitrate and sample rate under the artist in the full-screen player, and what Automix is doing."
@@ -195,9 +224,10 @@ export default function PlaybackSettingsPage() {
         </section>
         {automix && (
           <p className={`${settingsUi.footer} ${mixingHeld ? 'opacity-50' : ''}`}>
-            Automix finds each song’s tempo, key and phrases, then blends on the beat: the next song is time-stretched to match, and
-            the bass swaps over halfway. Where it can, it loops a few instrumental bars of each song and ramps the tempo between
-            them. Songs it can’t read in time play to the end and crossfade. Based on AutoMix by David Finnegan (AGPL-3.0).
+            Automix finds each song’s beats, key, vocals and energy, then picks a mix for each pair: a beat-matched blend with a
+            bass swap where the tempos meet, a filter or echo handover on the phrase where they don’t, a short swap where two
+            vocals or keys would clash, and a soft fade for songs without a steady beat. Silence at either end is skipped. Songs
+            it can’t read in time crossfade into the end. Based on AutoMix by David Finnegan (AGPL-3.0).
           </p>
         )}
 

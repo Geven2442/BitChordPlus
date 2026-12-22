@@ -89,6 +89,9 @@ jobs:
         env:
           VITE_PARTY_SERVER_URL: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL || 'https://party.example.com' }}
           BITCHORD_ADDON_AUTH_URL: ${{ secrets.BITCHORD_ADDON_AUTH_URL }}
+          # Last.fm 需要自己的 API 金鑰；沒有設定時設定頁會顯示「此版本未提供」，ListenBrainz 與 Resonance 不受影響。
+          BITCHORD_LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          BITCHORD_LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           VITE_ANDROID_APP_URL: https://github.com/Geven2442/BitChordPlus/releases/latest
 
       - name: Check the native audio engine
@@ -123,7 +126,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: desktop-pc/desktop/package.json
+          sparse-checkout: |
+            /desktop-pc/desktop/package.json
+            /desktop-pc/RELEASE_NOTES.md
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v4
@@ -146,13 +151,7 @@ jobs:
           TAG="desktop-v$version"
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
-          printf '%s\n' "基於官方 BitChord 電腦版 v1.11.0。" "" "## BitChord+ 電腦版 $version" \
-            "- 介面翻成繁體中文，名稱改為 BitChord+。" \
-            "- 可以直接在程式內 OTA 更新（更新來源為此 repository 的 desktop-v* 發行）。" \
-            "- 手機配對沿用官方協定，仍可與 BitChord / BitChord+ 手機版配對。" \
-            "- 提供 Windows（exe）與 Linux（AppImage、deb）。" \
-            "- 1.11.2：修正部分帳號首頁顯示「無法載入此頁面」（遇到不認識的首頁區塊時改為略過）。" "" \
-            "Windows 安裝檔未簽章，第一次執行若出現 SmartScreen，請按「更多資訊 → 仍要執行」。" > notes.md
+          cp ../desktop-pc/RELEASE_NOTES.md notes.md
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *.exe *.AppImage *.deb SHA256SUMS
           else

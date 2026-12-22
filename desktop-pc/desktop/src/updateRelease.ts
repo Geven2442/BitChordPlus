@@ -14,7 +14,7 @@
 // releases/latest，而是列出最近的發行再挑出第一個電腦版。
 export const UPDATE_REPO = 'Geven2442/BitChordPlus';
 export const DESKTOP_TAG_PREFIX = 'desktop-v';
-export const LATEST_RELEASE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=30`;
+export const LATEST_RELEASE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=100`;
 export const RELEASES_PAGE = `https://github.com/${UPDATE_REPO}/releases`;
 
 /** The newest published desktop release in GitHub's release list, with its tag's prefix removed so readRelease sees `1.11.1`. */
@@ -119,6 +119,30 @@ export function pickAsset(assets: unknown, kind: InstallKind, arch: string): Upd
     if (match) return match;
   }
   return null;
+}
+
+/**
+ * The numeric version a release tag names: 'v1.11', 'BitChord v1.11' and
+ * '1.11.0' all give [1, 11] / [1, 11, 0]. Null when the tag names no number.
+ */
+export function tagVersion(tag: string): number[] | null {
+  const found = tag.match(/\d+(?:\.\d+)*/);
+  return found ? found[0].split('.').map((part) => Number.parseInt(part, 10) || 0) : null;
+}
+
+/**
+ * Whether [tag] names [version]: numerically equal, a missing part counting as
+ * zero, so the release tagged `v1.11` is the app's `1.11.0` (its own tag drops
+ * the patch) and `v1.11.1` is not.
+ */
+export function tagNamesVersion(tag: string, version: string): boolean {
+  const t = tagVersion(tag);
+  const v = tagVersion(version);
+  if (!t || !v) return false;
+  for (let i = 0; i < Math.max(t.length, v.length); i++) {
+    if ((t[i] ?? 0) !== (v[i] ?? 0)) return false;
+  }
+  return true;
 }
 
 /**

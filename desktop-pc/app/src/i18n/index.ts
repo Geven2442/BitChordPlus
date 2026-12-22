@@ -112,12 +112,11 @@ function walk(root: Node): void {
     return;
   }
   if (root.nodeType !== Node.ELEMENT_NODE) return;
+  // SKIP 的標籤只跳過文字內容；輸入框的 placeholder 等屬性仍要翻譯。
   const el = root as Element;
-  if (SKIP.has(el.tagName)) return;
   translateElementText(el);
   translateAttrs(el);
   el.querySelectorAll('*').forEach((child) => {
-    if (SKIP.has(child.tagName)) return;
     translateElementText(child);
     translateAttrs(child);
   });

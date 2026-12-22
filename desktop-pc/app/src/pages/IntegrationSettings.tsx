@@ -14,13 +14,7 @@ import {
   useDiscordOptions,
   type DiscordStatus,
 } from '@/extension/useDiscord';
-import {
-  openSpotifySignIn,
-  useRefreshSpotifyAuth,
-  useSetSpotifyConnected,
-  useSpotifyAuth,
-  type SpotifyAuthStatus,
-} from '@/extension/useSpotifyAuth';
+import { useSpotifyAction, useSpotifyAuth, type SpotifyAuthStatus } from '@/extension/useSpotifyAuth';
 import { settingsUi } from './settingsStyles';
 import { LiquidSwitch } from '@/components/LiquidSwitch';
 import { Select } from '@/components/Select';
@@ -81,21 +75,12 @@ export function LyricSourcesAccess() {
 /** The Spotify row's words and button (SpotifyLibraryScreen's states). */
 export function SpotifyIntegration() {
   const auth = useSpotifyAuth();
-  const connect = useSetSpotifyConnected();
-  const retry = useRefreshSpotifyAuth();
-  if (auth.state !== 'ready') return <span className={settingsUi.value}>{spotifyText(auth)}</span>;
-  const { browserSignedIn, connected, signedIn } = auth.auth;
-  const action = !browserSignedIn
-    ? { label: 'Sign In', run: openSpotifySignIn }
-    : !connected
-      ? { label: 'Connect', run: () => connect.mutate(true) }
-      : !signedIn
-        ? { label: 'Retry', run: () => retry.mutate() }
-        : { label: 'Disconnect', run: () => connect.mutate(false) };
+  const action = useSpotifyAction(auth.state === 'ready' ? auth.auth : null);
+  if (auth.state !== 'ready' || !action) return <span className={settingsUi.value}>{spotifyText(auth)}</span>;
   return (
     <span className={settingsUi.value}>
       <span title={auth.auth.problem ?? undefined}>{spotifyText(auth)}</span>
-      <button className={settingsUi.inlineButton} onClick={action.run} disabled={connect.isPending || retry.isPending}>
+      <button className={settingsUi.inlineButton} onClick={action.run} disabled={action.pending}>
         {action.label}
       </button>
     </span>
@@ -213,6 +198,8 @@ export function DiscordSettings() {
   const setEnabled = useDiscordEnabled();
   const options = useDiscordOptions((s) => s.options);
   const set = useDiscordOptions((s) => s.set);
+  const showAudioQuality = useDiscordOptions((s) => s.showAudioQuality);
+  const setShowAudioQuality = useDiscordOptions((s) => s.setShowAudioQuality);
   if (status.state !== 'ready' || !status.discord.available || !status.discord.connected) return null;
   const on = status.discord.enabled;
   return (
@@ -248,6 +235,12 @@ export function DiscordSettings() {
               detail="Member lists show the song title instead of the artist."
               checked={options.useDetails}
               onChange={(v) => set({ useDetails: v })}
+            />
+            <Toggle
+              label="Show audio quality"
+              detail="Hi-Res, lossless and Dolby specs on the presence card"
+              checked={showAudioQuality}
+              onChange={setShowAudioQuality}
             />
             <Toggle label="Listen button" checked={options.button1Visible} onChange={(v) => set({ button1Visible: v })} />
             {options.button1Visible && (

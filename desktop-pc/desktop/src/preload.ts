@@ -24,6 +24,7 @@ import {
  */
 contextBridge.exposeInMainWorld('bitchordDesktop', {
   platform: process.platform,
+  deviceHeading: () => ipcRenderer.invoke('bitchord-desktop:device-heading'),
   settings: {
     get: () => ipcRenderer.invoke('bitchord-desktop:settings'),
     set: (change: unknown) => ipcRenderer.invoke('bitchord-desktop:set-settings', change),
@@ -151,6 +152,33 @@ contextBridge.exposeInMainWorld('bitchordDesktop', {
       return () => ipcRenderer.removeListener('bitchord-connect:event', handler);
     },
   },
+  models: {
+    snapshot: () => ipcRenderer.invoke('bitchord-models:snapshot'),
+    download: (files: string[]) => ipcRenderer.invoke('bitchord-models:download', files),
+    remove: () => ipcRenderer.invoke('bitchord-models:remove'),
+    onChange: (callback: (snapshot: unknown) => void) => {
+      const handler = (_event: unknown, value: unknown) => callback(value);
+      ipcRenderer.on('bitchord-models:event', handler);
+      return () => ipcRenderer.removeListener('bitchord-models:event', handler);
+    },
+  },
+  scrobbling: {
+    snapshot: () => ipcRenderer.invoke('bitchord-scrobble:snapshot'),
+    set: (change: unknown) => ipcRenderer.invoke('bitchord-scrobble:set', change),
+    connectLastfm: () => ipcRenderer.invoke('bitchord-scrobble:lastfm-connect'),
+    cancelLastfm: () => ipcRenderer.invoke('bitchord-scrobble:lastfm-cancel'),
+    connectListenBrainz: (token: string) => ipcRenderer.invoke('bitchord-scrobble:listenbrainz-connect', token),
+    connectResonance: (details: { server: string; username: string; apiKey: string }) =>
+      ipcRenderer.invoke('bitchord-scrobble:resonance-connect', details),
+    disconnect: (service: string) => ipcRenderer.invoke('bitchord-scrobble:disconnect', service),
+    nowPlaying: (track: unknown, positionSec: number) => ipcRenderer.send('bitchord-scrobble:now-playing', track, positionSec),
+    listen: (play: unknown) => ipcRenderer.send('bitchord-scrobble:listen', play),
+    onChange: (callback: (snapshot: unknown) => void) => {
+      const handler = (_event: unknown, value: unknown) => callback(value);
+      ipcRenderer.on('bitchord-scrobble:event', handler);
+      return () => ipcRenderer.removeListener('bitchord-scrobble:event', handler);
+    },
+  },
   updates: {
     snapshot: () => ipcRenderer.invoke('bitchord-update:snapshot'),
     check: () => ipcRenderer.invoke('bitchord-update:check'),
@@ -158,6 +186,7 @@ contextBridge.exposeInMainWorld('bitchordDesktop', {
     cancel: () => ipcRenderer.invoke('bitchord-update:cancel'),
     install: () => ipcRenderer.invoke('bitchord-update:install'),
     openRelease: () => ipcRenderer.invoke('bitchord-update:open-release'),
+    notes: () => ipcRenderer.invoke('bitchord-update:notes'),
     onChange: (callback: (snapshot: unknown) => void) => {
       const handler = (_event: unknown, value: unknown) => callback(value);
       ipcRenderer.on('bitchord-update:event', handler);
@@ -168,6 +197,8 @@ contextBridge.exposeInMainWorld('bitchordDesktop', {
     minimize: () => ipcRenderer.send('window:minimize'),
     maximize: () => ipcRenderer.send('window:maximize'),
     close: () => ipcRenderer.send('window:close'),
+    // macOS only: its native traffic lights, hidden while the full-screen player covers the window.
+    setVisible: (on: boolean) => ipcRenderer.send('window:set-buttons-visible', on),
   },
   window: {
     state: () => ipcRenderer.invoke('bitchord-window:state'),

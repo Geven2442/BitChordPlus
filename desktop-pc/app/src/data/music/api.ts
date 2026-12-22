@@ -9,7 +9,7 @@ import {
   mapArtist,
   mapBrowse,
   mapCategories,
-  mapHome,
+  mapHomeResponse,
   mapPlaylist,
   mapPlaylistTracks,
   mapSearch,
@@ -29,6 +29,7 @@ import type {
   Suggestions,
   Track,
 } from './types';
+import { statedMusicVideoTypes, statedVideo } from './videoType';
 
 // The browse pages' requests, through YouTube.js's music namespace (prompt
 // §5.1). Each returns a view model; continuations are passed back as opaque
@@ -54,42 +55,21 @@ async function orEnd<T>(nextPage: () => Promise<Paged<T>>, empty: T): Promise<Pa
   }
 }
 
-/**
- * The home feed, read leniently. YouTube.js' own `getHomeFeed()` throws on the
- * first section it doesn't know (some accounts get new ones, e.g.
- * MusicGridCarouselShelfView), which blanked the whole Home page. Here the
- * known shelves are kept, in page order, and the rest are skipped.
- */
-async function homeFeed(yt: Awaited<ReturnType<typeof getMusicClient>>, continuation?: string): Promise<Paged<Shelf[]>> {
-  const { YTNodes } = await import('youtubei.js/web');
-  const response = await yt.actions.execute('/browse', {
-    client: 'YTMUSIC',
-    parse: true,
-    ...(continuation ? { continuation } : { browseId: 'FEmusic_home' }),
-  });
-  let list: { filterType: (...types: unknown[]) => unknown[] } | undefined;
-  let token: string | null | undefined;
-  if (continuation) {
-    const page = response.continuation_contents as unknown as { contents?: typeof list; continuation?: string } | undefined;
-    list = page?.contents;
-    token = page?.continuation;
-  } else {
-    const root = response.contents as unknown as { item(): { tabs?: { selected?: boolean; content?: unknown }[] } } | undefined;
-    const tab = root?.item().tabs?.find((t) => t.selected);
-    const content = tab?.content as { contents?: typeof list; continuation?: string } | null | undefined;
-    list = content?.contents;
-    token = content?.continuation;
-    if (!tab) throw new Error('Could not find Home tab.');
-  }
-  const sections = (list?.filterType(YTNodes.MusicCarouselShelf, YTNodes.MusicTastebuilderShelf) ?? []) as unknown as YTMusic.HomeFeed['sections'];
+async function homeBrowse(
+  yt: Awaited<ReturnType<typeof getMusicClient>>,
+  args: { browseId: 'FEmusic_home' } | { continuation: string },
+): Promise<Paged<Shelf[]>> {
+  const response = await yt.actions.execute('/browse', { ...args, client: 'YTMUSIC', parse: true });
+  const { shelves, continuation } = mapHomeResponse(response);
   return {
-    data: mapHome({ sections }),
-    next: token ? () => orEnd(() => homeFeed(yt, token), []) : null,
+    data: shelves,
+    next: continuation ? () => orEnd(() => homeBrowse(yt, { continuation }), []) : null,
   };
 }
 
 export async function fetchHome(): Promise<Paged<Shelf[]>> {
-  return homeFeed(await getMusicClient());
+  const yt = await getMusicClient();
+  return homeBrowse(yt, { browseId: 'FEmusic_home' });
 }
 
 /** The New page: YouTube Music's Explore, minus its podcast and mood carousels (mappers drop those). */
@@ -373,9 +353,10 @@ export async function createPlaylist(title: string, videoIds: string[], descript
  * seeded on a video id is all videos; one seeded on a song is mostly songs.)
  */
 function isMusicVideo(item: YTNodes.PlaylistPanelVideo): boolean {
-  const type = (item.endpoint?.payload as { watchEndpointMusicSupportedConfigs?: { watchEndpointMusicConfig?: { musicVideoType?: string } } } | undefined)
-    ?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType;
-  return type !== undefined ? type !== 'MUSIC_VIDEO_TYPE_ATV' : !item.album;
+  const types = statedMusicVideoTypes(item);
+  // OMV/UGC/ATV say outright; any other stated type (PODCAST_EPISODE, OFFICIAL_SOURCE_MUSIC,
+  // ones still to come) is not the catalogue song, so it counts as a video, as it always did.
+  return statedVideo(types) ?? (types.length ? true : !item.album);
 }
 
 /** A station, and which cut it was seeded on: a music video's station is built from music videos. */
@@ -423,6 +404,7 @@ function panelCandidate(raw: Raw, wantVideo = false): Candidate | null {
   const item = panelVideos.find((c) => isMusicVideo(c) === wantVideo) ?? panelVideos[0];
   if (!item?.video_id) return null;
   const thumbs = [...(item.thumbnail ?? [])].sort((a, b) => b.width - a.width);
+  const video = isMusicVideo(item);
   return {
     track: {
       videoId: item.video_id,
@@ -434,8 +416,9 @@ function panelCandidate(raw: Raw, wantVideo = false): Candidate | null {
       thumbnail: thumbs[0]?.url ?? null,
       index: null,
       plays: null,
+      video,
     },
-    isVideo: isMusicVideo(item),
+    isVideo: video,
   };
 }
 

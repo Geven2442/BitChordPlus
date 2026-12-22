@@ -16,12 +16,17 @@ function renderItem(shelf: Shelf, item: MusicItem): ReactNode {
   switch (shelf.layout) {
     case 'tracks':
       return <TrackLockup item={item} />;
-    case 'video':
-      return <VideoLockup item={item} />;
     case 'circle':
       return <CircleLockup item={item} />;
-    default:
-      return <SquareLockup item={item} />;
+    // The shelf's kind sizes the column and the art's frame, so every card in
+    // a row is the same height; each item keeps its own shape inside it: a
+    // square cover in a video shelf sits centred in a 16:9 frame, and a music
+    // video in a square shelf in a square one.
+    case 'video':
+    default: {
+      const frame = shelf.layout === 'video' ? 16 / 9 : 1;
+      return item.wide ? <VideoLockup item={item} frame={frame} /> : <SquareLockup item={item} frame={frame} />;
+    }
   }
 }
 
@@ -150,7 +155,7 @@ export const trackItem = (track: Track): MusicItem => ({
   artists: track.artists,
   album: track.album,
   thumbnail: track.thumbnail,
-  wide: false,
+  wide: track.video ?? false,
   durationSec: track.durationSec,
   explicit: track.explicit,
 });

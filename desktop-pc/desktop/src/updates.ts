@@ -6,7 +6,7 @@ import { chmod, copyFile, rename, rm } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
 import { openExternally } from './windows';
-import { LATEST_RELEASE_API, RELEASES_PAGE, pickDesktopRelease, readRelease, type AvailableUpdate, type InstallKind } from './updateRelease';
+import { DESKTOP_TAG_PREFIX, LATEST_RELEASE_API, RELEASES_PAGE, pickDesktopRelease, readRelease, UPDATE_REPO, type AvailableUpdate, type InstallKind } from './updateRelease';
 
 /**
  * Software updates, as the Android app does them (AppUpdateChecker): the
@@ -58,6 +58,42 @@ const updatesDir = () => join(app.getPath('userData'), 'updates');
 
 function snapshot(): UpdateSnapshot {
   return { currentVersion: app.getVersion(), available, download, installKind };
+}
+
+/** The running version's own release notes, for the version number's "What's new" popup. */
+export interface VersionNotes {
+  version: string;
+  notes: string | null;
+  releaseUrl: string | null;
+}
+
+let notesCache: { version: string; at: number; value: VersionNotes } | null = null;
+const NOTES_TTL_MS = 10 * 60 * 1000;
+
+async function versionNotes(): Promise<VersionNotes | null> {
+  const version = app.getVersion();
+  if (notesCache && notesCache.version === version && Date.now() - notesCache.at < NOTES_TTL_MS) return notesCache.value;
+  try {
+    // BitChord+：手機版也在同一個 repository 發行（v1.12 是舊的手機版），所以直接讀
+    // 這個版本的電腦版標籤，不能只比對數字。
+    const response = await net.fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/tags/${DESKTOP_TAG_PREFIX}${version}`, {
+      headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      cache: 'no-store',
+    });
+    if (!response.ok) return null;
+    const release = (await response.json()) as Record<string, unknown> | null;
+    if (!release || typeof release !== 'object') return null;
+    const value: VersionNotes = {
+      version,
+      notes: typeof release.body === 'string' && release.body.trim() ? release.body : null,
+      releaseUrl: typeof release.html_url === 'string' ? release.html_url : null,
+    };
+    notesCache = { version, at: Date.now(), value };
+    return value;
+  } catch {
+    // Offline or rate-limited: the popup says there is nothing to show and offers the releases page.
+    return null;
+  }
 }
 
 function setDownload(next: UpdateDownload): void {
@@ -230,6 +266,7 @@ export function serveUpdates(window: () => BrowserWindow | null, fromPage: FromP
   ipcMain.handle('bitchord-update:open-release', (event) => {
     if (fromPage(event)) openExternally(available?.releaseUrl ?? RELEASES_PAGE);
   });
+  ipcMain.handle('bitchord-update:notes', (event) => (fromPage(event) ? versionNotes() : null));
 
   try {
     clearUpdatesDir();

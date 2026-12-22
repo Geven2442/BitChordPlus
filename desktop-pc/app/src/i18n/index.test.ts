@@ -24,4 +24,15 @@ describe('繁體中文介面', () => {
     await tick();
     expect(p.textContent).toBe('剩餘 4 / 10');
   });
+
+  it('翻譯 1.12 新增的版本號與歌單搜尋文字', async () => {
+    document.body.innerHTML = '<button id="v"></button><input id="s" placeholder="Find in playlist">';
+    const v = document.getElementById('v')!;
+    v.append(document.createTextNode('BitChord Desktop v'), document.createTextNode('1.12.0'));
+    startLocalization();
+    await tick();
+    expect(v.textContent).toContain('v1.12.0');
+    expect(v.textContent).toContain('BitChord+');
+    expect(document.getElementById('s')!.getAttribute('placeholder')).toBe('在播放清單中尋找');
+  });
 });

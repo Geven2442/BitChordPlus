@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LATEST_RELEASE_API, isNewer, pickAsset, pickDesktopRelease, readRelease } from './updateRelease';
+import { LATEST_RELEASE_API, isNewer, pickAsset, pickDesktopRelease, readRelease, tagNamesVersion } from './updateRelease';
 
 const asset = (name: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -31,7 +31,7 @@ const release = (extra: Record<string, unknown> = {}) => ({
 
 describe('updateRelease', () => {
   it('reads releases from the BitChordPlus repository only', () => {
-    expect(LATEST_RELEASE_API).toBe('https://api.github.com/repos/Geven2442/BitChordPlus/releases?per_page=30');
+    expect(LATEST_RELEASE_API).toBe('https://api.github.com/repos/Geven2442/BitChordPlus/releases?per_page=100');
   });
 
   it('picks the newest published desktop release and ignores phone releases', () => {
@@ -57,6 +57,17 @@ describe('updateRelease', () => {
   it('treats a beta as older than the release with the same numbers', () => {
     expect(isNewer('1.12', '1.12.0-beta1')).toBe(true);
     expect(isNewer('1.12-beta2', '1.12.0')).toBe(false);
+  });
+
+  it('matches a release tag to the app version by its numbers', () => {
+    // The release's tag drops the patch: v1.11 is the app's 1.11.0.
+    expect(tagNamesVersion('v1.11', '1.11.0')).toBe(true);
+    expect(tagNamesVersion('BitChord v1.11', '1.11.0')).toBe(true);
+    expect(tagNamesVersion('1.11.0', '1.11.0')).toBe(true);
+    expect(tagNamesVersion('v1.11.1', '1.11.0')).toBe(false);
+    expect(tagNamesVersion('v1.12', '1.11.0')).toBe(false);
+    expect(tagNamesVersion('v1', '1.11.0')).toBe(false);
+    expect(tagNamesVersion('nightly', '1.11.0')).toBe(false);
   });
 
   it("picks this machine's installer", () => {
