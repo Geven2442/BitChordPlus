@@ -1363,7 +1363,11 @@ fun SettingsScreen(
                 }
             }
 
-            SearchableSettingsGroup(search, header = stringResource(R.string.llm_translation)) {
+            SearchableSettingsGroup(
+                search,
+                header = stringResource(R.string.llm_translation),
+                leadsPage = false,
+            ) {
                 val providerTitle = stringResource(R.string.llm_provider)
                 row(providerTitle, "api", "llm", "gemini", "openai", "claude", "model") {
                     SettingsRow(
@@ -3556,6 +3560,8 @@ private inline fun SearchableSettingsGroup(
     header: String? = null,
     footer: String? = null,
     topSpacing: Dp = 26.dp,
+    /** Whether this is its page's first card; a later one keeps its header, and the room above it. */
+    leadsPage: Boolean = true,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
     val scope = SettingsGroupScope(search, header)
@@ -3564,7 +3570,7 @@ private inline fun SearchableSettingsGroup(
     // A category's page is titled by its large heading; the header over its
     // first card would only say the same word again. The card takes the
     // header's place, straight under the heading, as on Account's page.
-    val inPageHeader = header != null && search.inPage
+    val inPageHeader = header != null && search.inPage && leadsPage
     SettingsGroup(
         header = header.takeUnless { inPageHeader },
         footer = footer,
