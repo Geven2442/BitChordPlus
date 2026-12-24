@@ -81,7 +81,7 @@ object AppUpdateChecker {
         "https://api.github.com/repos/Geven2442/BitChordPlus/releases"
     private const val LATEST_RELEASE_URL = "$RELEASES_URL/latest"
     /** Newest first; how far back the TV app looks for the last release that shipped it. */
-    private const val RECENT_RELEASES_URL = "$RELEASES_URL?per_page=30"
+    private const val RECENT_RELEASES_URL = "$RELEASES_URL?per_page=100"
     private const val TV_APK_PREFIX = "BitChordTV-"
 
     private val json = Json { ignoreUnknownKeys = true }
