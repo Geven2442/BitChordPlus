@@ -1209,6 +1209,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Index in the live queue represented by entry zero of the persisted window. */
     private var persistedQueueStart = 0
+    private var persistedQueueSize = 0
 
     /**
      * What AutoPlay had queued when repeat-all was switched on, held so
@@ -1646,6 +1647,7 @@ class PlaybackService : MediaLibraryService() {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
                 crossfade?.checkAutoMixVisualTimeline(exoPlayer)
                 speakers.onLocalQueueChanged()
+                dropReplacedBoundedContext(exoPlayer)
                 saveQueueSnapshot(exoPlayer)
                 refreshCustomLayouts()
                 // Queue edits can remove AutoPlay's whole tail while leaving
@@ -2416,6 +2418,7 @@ class PlaybackService : MediaLibraryService() {
             PartyPersonalQueueStash.clear()
             if (stashed != null && stashed.songs.isNotEmpty()) {
                 persistedQueueStart = 0
+                persistedQueueSize = 0
                 exoPlayer.setMediaItems(stashed.songs.map { it.toMediaItem() }, stashed.index, stashed.positionMs)
                 true
             } else {
@@ -4319,7 +4322,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Clears local bounded state before a non-context queue replaces the player. */
-    private fun clearBoundedContext() {
+    private fun clearBoundedContext(keepSaved: Boolean = false) {
         boundedEditState = BoundedQueueEdits.invalidateContext(boundedEditState)
         boundedContextRequest?.handoffToken?.let(BoundedContextRequests::discard)
         boundedCanonicalJob?.cancel()
@@ -4335,12 +4338,32 @@ class PlaybackService : MediaLibraryService() {
             songs = emptyList(),
             continuationToken = null,
         )
-        BoundedContextPersistence.clearImmediately()
+        if (!keepSaved) BoundedContextPersistence.clearImmediately()
         boundedContextWindow = null
         boundedContextToken = null
         boundedContextSource = null
         boundedContextRequest = null
         QueueShuffle.clearCanonicalContext()
+    }
+
+    private var boundedContextSeen: String? = null
+
+    /**
+     * Lets go of the bounded context once the queue holds none of its rows: a desktop's queue
+     * taken up by this phone replaces the player's without going through any of the commands
+     * that end a context, and the old one's songs were then topped up into it.
+     */
+    private fun dropReplacedBoundedContext(exoPlayer: ExoPlayer) {
+        val token = boundedContextToken ?: return
+        if (ListenTogether.state.value.inParty || isQueueUndoRestoring(exoPlayer)) return
+        val held = (0 until exoPlayer.mediaItemCount).any {
+            val item = exoPlayer.getMediaItemAt(it)
+            item.queueTier == QueueTier.CONTEXT && item.canonicalIndex != null
+        }
+        if (held) boundedContextSeen = token
+        else if (boundedContextSeen == token && exoPlayer.mediaItemCount > 0) {
+            clearBoundedContext(keepSaved = speakers.showsReceiversQueue)
+        }
     }
 
     /** Follows the continuation independently of the detail-page lifecycle. */
@@ -5121,8 +5144,19 @@ class PlaybackService : MediaLibraryService() {
         }
         syncKaraoke()
         syncBoundedContextCursor(exoPlayer, mediaItem)
-        if (boundedContextWindow != null && !ListenTogether.state.value.inParty) {
-            saveBoundedContextSnapshot(exoPlayer)
+        val savedRowsRunOut = LastPlayed.runsOut(
+            exoPlayer.currentMediaItemIndex, exoPlayer.mediaItemCount, persistedQueueStart, persistedQueueSize,
+        )
+        if (alreadyAudible || savedRowsRunOut) {
+            // Another player's queue took over (a crossfade), or the saved rows are nearly
+            // played through; neither reports a playlist change to save on.
+            saveQueueSnapshot(exoPlayer)
+        } else {
+            if (boundedContextWindow != null && !ListenTogether.state.value.inParty) {
+                saveBoundedContextSnapshot(exoPlayer)
+            }
+            // Also on a skip while paused, when the once-a-second save is not running.
+            savePlaybackState(exoPlayer)
         }
         currentAudioInputFormat = null
         NerdStats.onTrackTransition(mediaItem?.mediaId)
@@ -8008,11 +8042,24 @@ class PlaybackService : MediaLibraryService() {
         return null
     }
 
+    /**
+     * Whether the player holds what this phone was last playing, rather than a party's queue
+     * or the one of a desktop it is only the remote of. Those are never saved, and the rows
+     * on file then belong to another queue, so the next save has to write them all.
+     */
+    private fun queueIsThisPhones(): Boolean {
+        if (!ListenTogether.state.value.inParty && !speakers.showsReceiversQueue) return true
+        persistedQueueStart = 0
+        persistedQueueSize = 0
+        return false
+    }
+
     /** Serialize only the bounded window needed for a future cold-start resume. */
     private fun saveQueueSnapshot(player: ExoPlayer) {
-        if (ListenTogether.state.value.inParty) return
+        if (!queueIsThisPhones()) return
         if (player.mediaItemCount == 0) {
             persistedQueueStart = 0
+            persistedQueueSize = 0
             LastPlayed.clear()
             BoundedContextPersistence.clear()
             return
@@ -8020,6 +8067,7 @@ class PlaybackService : MediaLibraryService() {
         val range = LastPlayed.window(player.mediaItemCount, player.currentMediaItemIndex)
         if (range.isEmpty()) return
         persistedQueueStart = range.first
+        persistedQueueSize = range.count()
         LastPlayed.saveQueue(
             songs = range.map { player.getMediaItemAt(it).toSong() },
             index = player.currentMediaItemIndex - range.first,
@@ -8030,15 +8078,17 @@ class PlaybackService : MediaLibraryService() {
 
     /** Make the newly installed radio queue the durable cold-start boundary. */
     private fun saveQueueSnapshotImmediately(player: ExoPlayer) {
-        if (ListenTogether.state.value.inParty) return
+        if (!queueIsThisPhones()) return
         if (player.mediaItemCount == 0) {
             persistedQueueStart = 0
+            persistedQueueSize = 0
             LastPlayed.clearImmediately()
             BoundedContextPersistence.clearImmediately()
             return
         }
         val range = LastPlayed.window(player.mediaItemCount, player.currentMediaItemIndex)
         persistedQueueStart = range.first
+        persistedQueueSize = range.count()
         LastPlayed.saveQueueImmediately(
             songs = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toSong() },
             index = player.currentMediaItemIndex,
@@ -8049,7 +8099,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Capture logical state and only the materialized bounded projection. */
     private fun saveBoundedContextSnapshot(player: ExoPlayer, immediately: Boolean = false) {
-        if (ListenTogether.state.value.inParty) return
+        if (!queueIsThisPhones()) return
         val window = boundedContextWindow ?: return
         val context = boundedContextRegistry.snapshot() ?: return
         val source = boundedContextSource ?: return
@@ -8057,14 +8107,15 @@ class PlaybackService : MediaLibraryService() {
         val currentIndex = safeCurrentIndex(player.currentMediaItemIndex, player.mediaItemCount)
         val range = LastPlayed.window(player.mediaItemCount, currentIndex)
         if (range.isEmpty()) return
-        val entries = range.map { index ->
-            val item = player.getMediaItemAt(index)
-            BoundedContextPersistence.Entry(
-                song = item.toSong(),
-                canonicalIndex = if (item.queueTier == QueueTier.CONTEXT) item.canonicalIndex else null,
-                cycleId = if (item.queueTier == QueueTier.CONTEXT) item.contextCycleId else null,
-            )
-        }
+        val entries = BoundedContextPersistence.entriesOf(
+            rows = range.map { index ->
+                val item = player.getMediaItemAt(index)
+                BoundedContextPersistence.Row(item.toSong(), item.canonicalIndex, item.contextCycleId)
+            },
+            currentIndex = currentIndex - range.first,
+            canonical = context.songs,
+            cycleId = window.cycleId,
+        )
         val state = BoundedContextPersistence.State(
             context = context,
             source = source,
@@ -8087,13 +8138,16 @@ class PlaybackService : MediaLibraryService() {
         repeatAllStashSeed = null
         sessionSongHistory.clear()
         persistedQueueStart = 0
+        persistedQueueSize = 0
         LastPlayed.clearImmediately()
     }
 
     /** Persist index and position without touching or serializing queue contents. */
     private fun savePlaybackState(player: ExoPlayer) {
-        if (player.mediaItemCount == 0) return
-        if (boundedContextWindow != null && !ListenTogether.state.value.inParty) {
+        if (player.mediaItemCount == 0 || !queueIsThisPhones()) return
+        // No rows of this queue on file yet: a place in it would be read against another's.
+        if (persistedQueueSize == 0) return saveQueueSnapshot(player)
+        if (boundedContextWindow != null) {
             BoundedContextPersistence.savePlaybackState(
                 currentEntryId = player.currentMediaItem?.queueEntryId,
                 positionMs = player.currentPosition,
@@ -8109,6 +8163,7 @@ class PlaybackService : MediaLibraryService() {
     private fun restoreLastQueue(player: ExoPlayer): Boolean {
         val last = LastPlayed.load() ?: return false
         persistedQueueStart = 0
+        persistedQueueSize = last.songs.size
         player.setMediaItems(last.songs.map { it.toMediaItem() }, last.index, last.positionMs)
         return true
     }
@@ -8118,9 +8173,14 @@ class PlaybackService : MediaLibraryService() {
      * LastPlayed physical snapshot when the new record is absent or unsafe.
      */
     private fun restoreBoundedQueueOrLast(player: ExoPlayer): Boolean {
-        val persisted = BoundedContextPersistence.load()
+        val persisted = BoundedContextPersistence.load()?.takeIf { state ->
+            // Both are written on every track change, and [LastPlayed] cannot be refused. If
+            // they name different songs, the bounded record is the one left behind.
+            val last = LastPlayed.load()
+            last == null || last.songs[last.index].videoId == state.entries[state.currentIndex].song.videoId
+        }
         if (persisted != null && restoreBoundedQueue(player, persisted)) return true
-        if (persisted != null) BoundedContextPersistence.clearImmediately()
+        BoundedContextPersistence.clearImmediately()
         return restoreLastQueue(player)
     }
 
@@ -8171,6 +8231,7 @@ class PlaybackService : MediaLibraryService() {
 
         boundedContextWindow = restoredWindow
         boundedContextToken = contextToken
+        boundedContextSeen = contextToken
         boundedContextSource = persisted.source
         boundedContextRequest = BoundedContextRequests.restore(
             BoundedContextRequests.Request(
@@ -8182,7 +8243,9 @@ class PlaybackService : MediaLibraryService() {
             ),
         )
         boundedEditState = BoundedQueueEdits.invalidateContext(boundedEditState)
+        // The projection is laid out anew, so neither record's rows match it yet.
         persistedQueueStart = 0
+        persistedQueueSize = 0
         exoPlayer.setMediaItems(items, projected.currentIndex, projected.positionMs)
         startBoundedContinuationLoading(contextToken)
         return true

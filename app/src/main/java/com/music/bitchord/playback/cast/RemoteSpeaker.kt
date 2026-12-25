@@ -20,6 +20,12 @@ interface RemoteSpeaker {
 
     /** Whether this receiver is the speaker. Everything else is meaningful only while it is. */
     val active: Boolean
+
+    /**
+     * Whether the phone's queue is one the receiver was already playing, shown here only so
+     * the phone can be its remote. It is not what this phone last played, so it isn't saved.
+     */
+    val showsReceiversQueue: Boolean get() = false
     val playWhenReady: Boolean
     val isPlaying: Boolean
 
@@ -69,6 +75,7 @@ class Speakers(private val all: List<RemoteSpeaker>) : RemoteSpeaker {
         }
 
     override val active: Boolean get() = all.any { it.active }
+    override val showsReceiversQueue: Boolean get() = all.any { it.showsReceiversQueue }
     override val playWhenReady: Boolean get() = current.playWhenReady
     override val isPlaying: Boolean get() = current.isPlaying
     override val playbackState: Int get() = current.playbackState

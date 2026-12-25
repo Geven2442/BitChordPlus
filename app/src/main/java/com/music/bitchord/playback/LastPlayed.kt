@@ -31,6 +31,14 @@ object LastPlayed {
         return start until (safeIndex + 1 + KEEP_AHEAD).coerceAtMost(size)
     }
 
+    /**
+     * Whether [savedStart]'s window of [savedSize] rows is about to run out at [index], of a
+     * queue of [size]. Only a playlist change rewrites the rows, so a long queue that is just
+     * played through would otherwise walk off the end of what was saved.
+     */
+    internal fun runsOut(index: Int, size: Int, savedStart: Int, savedSize: Int): Boolean =
+        index < savedStart || (savedStart + savedSize < size && index >= savedStart + savedSize - RESAVE_MARGIN)
+
     /** Persist at most 25 previous entries, the current one, and 50 upcoming entries. */
     fun saveQueue(songs: List<Song>, index: Int) {
         if (songs.isEmpty()) {
@@ -202,6 +210,7 @@ object LastPlayed {
     }
 
     private const val KEEP_AHEAD = 50
+    private const val RESAVE_MARGIN = 25
 
     /**
      * History kept in the restart snapshot and handed to Android Auto. The

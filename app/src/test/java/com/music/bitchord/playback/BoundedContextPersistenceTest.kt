@@ -326,6 +326,75 @@ class BoundedContextPersistenceTest {
         }
     }
 
+    @Test
+    fun `a playlist's video playing as its audio still saves where it got to`() {
+        val source = QueueSource("Mix", PlaybackSourceType.BROWSE, "PL1")
+        val canonical = List(6) { song("track-$it").copy(isVideo = it == 2, queueTier = QueueTier.CONTEXT) }
+        val window = QueueWindow(6).startAt(0)
+        fun save(at: Int, swapped: Boolean) {
+            window.jumpTo(at)
+            val rows = canonical.mapIndexed { i, s ->
+                val cut = if (swapped && i == 2) s.copy(videoId = "audio-2", isVideo = false) else s
+                BoundedContextPersistence.Row(cut.copy(queueEntryId = "row-$i"), i, window.cycleId)
+            }
+            BoundedContextPersistence.save(
+                state(canonical, source, window.snapshot(),
+                    BoundedContextPersistence.entriesOf(rows, at, canonical, window.cycleId), at,
+                    sourceSnapshot = context(canonical, source)),
+            )
+        }
+        save(0, swapped = false)
+        save(2, swapped = true)
+        val onVideo = requireNotNull(BoundedContextPersistence.load())
+        assertEquals("audio-2", onVideo.entries[onVideo.currentIndex].song.videoId)
+        save(4, swapped = true)
+        val later = requireNotNull(BoundedContextPersistence.load())
+        assertEquals("track-4", later.entries[later.currentIndex].song.videoId)
+        val restored = requireNotNull(BoundedContextPersistence.restoreProjection(later))
+        assertEquals("track-4", restored.entries[restored.currentIndex].song.videoId)
+        assertEquals("audio-2", restored.entries[2].song.videoId)
+        assertEquals("track-5", restored.entries.last().song.videoId)
+    }
+
+    @Test
+    fun `rows a snapshot has no place for do not void it`() {
+        val canonical = List(4) { song("track-$it").copy(queueTier = QueueTier.CONTEXT) }
+        val source = QueueSource("Mix", PlaybackSourceType.BROWSE, "PL1")
+        val window = QueueWindow(4).startAt(1)
+        fun row(id: String, at: Int?, entry: String?) = BoundedContextPersistence.Row(
+            song(id).copy(queueTier = QueueTier.CONTEXT, queueEntryId = entry), at, at?.let { 0L },
+        )
+        val rows = listOf(row("track-1", 1, "a"), row("track-1", 1, "b"), row("dragged", null, "b"), row("track-2", 2, null))
+        val entries = BoundedContextPersistence.entriesOf(rows, 1, canonical, 0L)
+        assertEquals(listOf(null, 1, null, 2), entries.map { it.canonicalIndex })
+        assertEquals(QueueTier.USER_QUEUE, entries[2].song.queueTier)
+        assertNotNull(
+            BoundedContextPersistence.encode(
+                state(canonical, source, window.snapshot(), entries, 1, sourceSnapshot = context(canonical, source)),
+            ),
+        )
+    }
+
+    @Test
+    fun `a save that cannot be written does not leave the older one to be restored`() {
+        val canonical = List(3) { song("track-$it") }
+        val source = QueueSource("Mix", PlaybackSourceType.BROWSE, "PL1")
+        val window = QueueWindow(3).startAt(0).snapshot()
+        val good = state(canonical, source, window, listOf(entry("current", QueueTier.CONTEXT, 0, 0L)), 0, sourceSnapshot = context(canonical, source))
+        BoundedContextPersistence.save(good)
+        assertNotNull(BoundedContextPersistence.load())
+        BoundedContextPersistence.save(good.copy(currentIndex = 9))
+        assertNull(BoundedContextPersistence.load())
+    }
+
+    @Test
+    fun `a long queue is saved again before its saved rows run out`() {
+        assertFalse(LastPlayed.runsOut(index = 10, size = 300, savedStart = 0, savedSize = 51))
+        assertTrue(LastPlayed.runsOut(index = 26, size = 300, savedStart = 0, savedSize = 51))
+        assertFalse(LastPlayed.runsOut(index = 40, size = 51, savedStart = 0, savedSize = 51))
+        assertTrue(LastPlayed.runsOut(index = 3, size = 300, savedStart = 20, savedSize = 76))
+    }
+
     private fun context(
         songs: List<Song>,
         source: QueueSource,

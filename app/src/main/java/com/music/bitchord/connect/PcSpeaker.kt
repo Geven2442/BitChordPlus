@@ -46,6 +46,13 @@ internal class PcSpeaker(
     override var active = false
         private set
 
+    /** From [attach] until the listener picks something here, or plays the queue on this phone. */
+    override var showsReceiversQueue = false
+        private set
+
+    /** The queue is being replaced by the desktop's, not by the listener. */
+    private var adopting = false
+
     private var status: State? = null
     private var statusAt = 0L
     private var wantsPlay = false
@@ -131,6 +138,7 @@ internal class PcSpeaker(
         player.pause()
         player.stop()
         player.repeatMode = Repeat.toPlayer(state.repeat)
+        showsReceiversQueue = true
         player.setMediaItems(tracks.map { it.toSong().toMediaItem() }, index, state.positionMs.coerceAtLeast(0L))
         peerId = peer
         active = true
@@ -231,6 +239,7 @@ internal class PcSpeaker(
 
     override fun onLocalTransition(item: MediaItem?, reason: Int) {
         if (!active || item == null) return
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && !adopting) showsReceiversQueue = false
         if (item.mediaId == status?.track?.id && !loading) {
             // The desktop moved first; this is the phone catching up.
             sendQueue()
@@ -288,7 +297,10 @@ internal class PcSpeaker(
     }
 
     override fun onLocalStartedPlaying(player: Player) {
-        if (!active) return
+        if (!active) {
+            showsReceiversQueue = false
+            return
+        }
         player.pause()
         play()
     }
@@ -390,7 +402,9 @@ internal class PcSpeaker(
         val queue = peerQueue ?: return
         if (queue.tracks.isEmpty()) return
         val items = queue.tracks.map { it.toSong().toMediaItem() }
+        adopting = true
         player.setMediaItems(items, queue.index.coerceIn(items.indices), 0L)
+        adopting = false
         sentIds = queue.tracks.map { it.id } + "@${queue.index}"
     }
 

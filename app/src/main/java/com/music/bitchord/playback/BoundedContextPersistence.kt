@@ -28,7 +28,56 @@ object BoundedContextPersistence {
         val song: Song,
         val canonicalIndex: Int? = null,
         val cycleId: Long? = null,
-    )
+        /**
+         * The [contextEntryKey] of the context's own row, when this one plays another cut of
+         * it: the audio put in place of a music video, or the version picked in the player.
+         */
+        val versionOf: String? = null,
+    ) {
+        /** Which row of the context this entry stands for. */
+        internal val contextKey: String get() = versionOf ?: song.contextEntryKey()
+    }
+
+    /** One row of the player's queue, as the player holds it. */
+    data class Row(val song: Song, val canonicalIndex: Int?, val cycleId: Long?)
+
+    /**
+     * The player's [rows] as entries that [validateState] accepts.
+     *
+     * A live queue holds rows a snapshot has no place for, and one of them used to void the
+     * whole save: another cut of a context row (see [Entry.versionOf]), a queued song dragged
+     * in among the context's, a row anchored twice. Each is written as the nearest thing
+     * that restores where it was.
+     */
+    internal fun entriesOf(
+        rows: List<Row>,
+        currentIndex: Int,
+        canonical: List<Song>,
+        cycleId: Long,
+    ): List<Entry> {
+        fun anchorOf(row: Row): Pair<Int, Long>? = row.canonicalIndex
+            ?.takeIf { row.song.queueTier == QueueTier.CONTEXT && it in canonical.indices }
+            ?.let { it to (row.cycleId ?: cycleId) }
+        val currentAnchor = rows.getOrNull(currentIndex)?.let(::anchorOf)
+        val anchors = HashSet<Pair<Int, Long>>()
+        val ids = HashSet<String>()
+        return rows.mapIndexed { index, row ->
+            val id = row.song.queueEntryId?.takeIf { it.isNotBlank() && ids.add(it) }
+                ?: "saved:$index".also(ids::add)
+            val song = row.song.copy(queueEntryId = id)
+            val anchor = anchorOf(row)
+                ?.takeIf { (index == currentIndex || it != currentAnchor) && anchors.add(it) }
+            when {
+                anchor != null -> {
+                    val key = canonical[anchor.first].contextEntryKey()
+                    Entry(song, anchor.first, anchor.second, key.takeIf { it != song.contextEntryKey() })
+                }
+                song.queueTier == QueueTier.CONTEXT && index >= currentIndex ->
+                    Entry(song.copy(queueTier = QueueTier.USER_QUEUE))
+                else -> Entry(song)
+            }
+        }
+    }
 
     data class State(
         val context: ContextSnapshot,
@@ -88,10 +137,12 @@ object BoundedContextPersistence {
             pending = null
             next to generation
         }
-        val encoded = encode(state) ?: return
+        val encoded = encode(state)
         synchronized(this) {
             if (startedAt != generation) return
-            write(state, encoded).apply()
+            // What is stored describes an earlier moment. Left there, it would be restored
+            // ahead of [LastPlayed], which is up to date.
+            if (encoded == null) prefs.edit().clear().apply() else write(state, encoded).apply()
         }
     }
 
@@ -100,8 +151,10 @@ object BoundedContextPersistence {
             generation += 1
             pending = null
         }
-        val encoded = encode(state) ?: return
-        synchronized(this) { write(state, encoded).commit() }
+        val encoded = encode(state)
+        synchronized(this) {
+            if (encoded == null) prefs.edit().clear().commit() else write(state, encoded).commit()
+        }
     }
 
     private fun write(state: State, encoded: String): SharedPreferences.Editor =
@@ -424,18 +477,19 @@ object BoundedContextPersistence {
         val song: StoredSong,
         val canonicalIndex: Int?,
         val cycleId: Long?,
+        val versionOf: String? = null,
     ) {
         fun toEntry(contextSongs: List<Song>): Entry? {
             val resolvedSong = song.toSong() ?: return null
             val index = canonicalIndex
             if (index != null) {
                 if (index !in contextSongs.indices) return null
-                if (resolvedSong.contextEntryKey() != contextSongs[index].contextEntryKey()) return null
+                if ((versionOf ?: resolvedSong.contextEntryKey()) != contextSongs[index].contextEntryKey()) return null
                 if (cycleId == null || cycleId < 0L) return null
             } else if (cycleId != null) {
                 return null
             }
-            return Entry(resolvedSong, canonicalIndex, cycleId)
+            return Entry(resolvedSong, canonicalIndex, cycleId, versionOf)
         }
 
         companion object {
@@ -443,6 +497,7 @@ object BoundedContextPersistence {
                 song = StoredSong.from(entry.song),
                 canonicalIndex = entry.canonicalIndex,
                 cycleId = entry.cycleId,
+                versionOf = entry.versionOf,
             )
         }
     }
@@ -613,7 +668,7 @@ object BoundedContextPersistence {
                 ) return null
                 if (!anchors.add(canonicalIndex to cycleId)) return null
                 val expected = canonical[canonicalIndex]
-                if (entry.song.contextEntryKey() != expected.contextEntryKey()) return null
+                if (entry.contextKey != expected.contextEntryKey()) return null
             }
         }
 
