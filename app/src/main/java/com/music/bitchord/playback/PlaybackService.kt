@@ -3073,13 +3073,14 @@ class PlaybackService : MediaLibraryService() {
      * audible stutter, gap, pause or loading hiccup.
      */
     private fun smoothSwapCurrentTrackVersion(
-        targetMediaItem: MediaItem,
+        version: MediaItem,
         onSwapCommitted: (() -> Unit)? = null,
     ) {
         val activePlayer = player ?: return
         val currentIndex = activePlayer.currentMediaItemIndex
         if (currentIndex !in 0 until activePlayer.mediaItemCount) return
         val currentItem = activePlayer.currentMediaItem ?: return
+        val targetMediaItem = version.inPlaceOf(currentItem)
         // Listen Together plays the one track every member has, and a version
         // swap is a purely local choice about which cut of it to hear — see
         // [ListenTogether]'s own note on why Automix stays off in a party for
@@ -3549,7 +3550,7 @@ class PlaybackService : MediaLibraryService() {
         val position = activePlayer.currentPosition
         val wasPlaying = activePlayer.isPlaying
         swappingMediaId = song.videoId
-        activePlayer.replaceMediaItem(index, song.toDirectYouTubeMediaItem())
+        activePlayer.replaceMediaItem(index, song.toDirectYouTubeMediaItem().inPlaceOf(activePlayer.getMediaItemAt(index)))
         activePlayer.seekTo(index, position)
         if (wasPlaying) activePlayer.play()
         refreshCustomLayouts()
@@ -3585,7 +3586,7 @@ class PlaybackService : MediaLibraryService() {
             isVideoOrigin = if (targetIsVideo) false else song.isVideoOrigin,
         )
 
-        activePlayer.replaceMediaItem(index, targetSong.toMediaItem())
+        activePlayer.replaceMediaItem(index, targetSong.toMediaItem().inPlaceOf(activePlayer.getMediaItemAt(index)))
         activePlayer.seekTo(index, position)
         if (wasPlaying) activePlayer.play()
         refreshCustomLayouts()
@@ -5993,7 +5994,7 @@ class PlaybackService : MediaLibraryService() {
         why: String,
     ): Boolean {
         val videoId = playbackUri.getQueryParameter("v")
-        val fallback = item.toYouTubeFallbackMediaItem() ?: return false
+        val fallback = item.toYouTubeFallbackMediaItem()?.inPlaceOf(item) ?: return false
         val mediaId = item.mediaId
 
         QualityUpgrade.forget(mediaId)
@@ -6060,7 +6061,7 @@ class PlaybackService : MediaLibraryService() {
         val mediaId = item.mediaId
 
         Downloads.forgetMissing(mediaId)
-        val restreamed = item.toSong().copy(localUri = null, localPath = null).toMediaItem()
+        val restreamed = item.toSong().copy(localUri = null, localPath = null).toMediaItem().inPlaceOf(item)
         if (restreamed.localConfiguration?.uri == uri) {
             TrackLog.w(
                 "BitChord",
@@ -12006,8 +12007,8 @@ class PlaybackService : MediaLibraryService() {
                 require(!context.page.songs[index].isUnresolvedSpotify) { "Selected track is unavailable" }
                 val bounded = withContext(Dispatchers.Main) {
                     if (context.cookie != null && context.cookie != com.music.bitchord.data.innertube.Innertube.identity) throw ExpiredBrowseContextException()
-                    // As the phone's playlist Shuffle button: shuffle on, for the queue about to start.
-                    if (shuffleAll) QueueShuffle.enableForNextQueue()
+                    // As the phone's playlist page: Shuffle plays it shuffled, a row plays on from there in order.
+                    if (shuffleAll) QueueShuffle.enableForNextQueue() else QueueShuffle.disableForNextQueue()
                     if (CastController.state.value.casting || castPlayback.active) return@withContext null
                     val token = BoundedContextRequests.put(
                         BoundedContextRequests.Request(

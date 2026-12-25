@@ -1716,6 +1716,12 @@ private fun BitChordApp(
             // Start playback in the mini-player; the user opens the full view by tapping it.
         }
     }
+    // A song tapped in a list plays the list on from there, as it is shown: a shuffle left on
+    // from another list used to scatter this one too. Shuffling it is what the list's own
+    // Shuffle button and the player's are for.
+    fun startInOrder() {
+        if (!ListenTogether.state.value.controlsLocked) QueueShuffle.disableForNextQueue()
+    }
     // Kept for entry points whose rows already carry their origin (notably a
     // collection action fetched before this callback). The explicit wrappers
     // below are preferred because a track's album is not necessarily where it
@@ -3284,6 +3290,7 @@ private fun BitChordApp(
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
                                 onSongClick = { songs, index ->
+                                    startInOrder()
                                     playFrom(songs, index, QueueSource(historyLabel, PlaybackSourceType.HISTORY))
                                 },
                                 onSongLongPress = { song ->
@@ -3626,7 +3633,11 @@ private fun BitChordApp(
                                     source,
                                     boundedContext = useBounded || artistRest,
                                     continuationToken = if (artistRest) {
-                                        ArtistSongs.tokenFor(page.browseId, songSort)
+                                        // The artist page itself is never sorted, only its list of all songs.
+                                        ArtistSongs.tokenFor(
+                                            page.browseId,
+                                            if (detailShowSongs) songSort else SongSort.DEFAULT,
+                                        )
                                     } else {
                                         latestPage?.continuation ?: page.continuation
                                     },
@@ -3651,7 +3662,10 @@ private fun BitChordApp(
                                 },
                                 // Album/playlist playback hands the page snapshot to
                                 // the service, which then owns continuation loading.
-                                onSongClick = ::playDetailSongs,
+                                onSongClick = { songs, index ->
+                                    startInOrder()
+                                    playDetailSongs(songs, index)
+                                },
                                 onSongLongPress = { openSongMenu(withAlbum(it)) },
                                 onSongSwipe = { onSongSwipe(withAlbum(it)) },
                                 onPlay = { songs ->
@@ -4032,6 +4046,7 @@ private fun BitChordApp(
                                 // The same queue opening the Local Music folder and
                                 // tapping the row there would give.
                                 onLibrarySongClick = { songs, index ->
+                                    startInOrder()
                                     playFrom(
                                         songs,
                                         index,

@@ -94,6 +94,10 @@ fun TvLibraryScreen(
     val selected = categories.firstOrNull { it.key == selectedKey } ?: categories.first()
 
     val play: (List<Song>, Int) -> Unit = { songs, index ->
+        // In the order shown, whatever shuffle was left on from the last list.
+        if (!com.music.bitchord.data.listentogether.ListenTogether.state.value.controlsLocked) {
+            com.music.bitchord.playback.QueueShuffle.disableForNextQueue()
+        }
         scope.launch { mediaController?.playSongs(songs, index) }
         onNavigateToNowPlaying()
     }

@@ -384,7 +384,13 @@ internal class PcSpeaker(
 
     /** An edit made at the desk: its upcoming tracks become the phone's, the playing one and history kept. */
     private fun adoptPeerUpcoming(player: ExoPlayer, current: Int, queue: Queue) {
-        val items = queue.tracks.drop(queue.index + 1).map { it.toSong().toMediaItem() }
+        // A track the phone already has keeps its own row, which knows its place in the list
+        // being played and whether the listener queued it; the desktop's copy knows neither.
+        val ours = (current + 1 until player.mediaItemCount).map(player::getMediaItemAt)
+            .groupByTo(HashMap()) { it.mediaId }
+        val items = queue.tracks.drop(queue.index + 1).map { track ->
+            ours[track.id]?.removeFirstOrNull() ?: track.toSong().toMediaItem()
+        }
         player.replaceMediaItems(current + 1, player.mediaItemCount, items)
         sentIds = window(player).let { (tracks, index) -> tracks.map { it.id } + "@$index" }
     }

@@ -45,9 +45,12 @@ object BoundedContextPersistence {
      * The player's [rows] as entries that [validateState] accepts.
      *
      * A live queue holds rows a snapshot has no place for, and one of them used to void the
-     * whole save: another cut of a context row (see [Entry.versionOf]), a queued song dragged
-     * in among the context's, a row anchored twice. Each is written as the nearest thing
-     * that restores where it was.
+     * whole save. Another cut of a context row is kept as that row (see [Entry.versionOf]),
+     * and a queued song dragged in among the context's is kept as a queued one. Anything
+     * else ahead that has no place of its own is left out: the restore lays the context out
+     * from its own order, so a stray copy would only play a second time, and out of turn.
+     *
+     * Empty when the playing row itself can't be placed, for [LastPlayed] to restore instead.
      */
     internal fun entriesOf(
         rows: List<Row>,
@@ -55,19 +58,34 @@ object BoundedContextPersistence {
         canonical: List<Song>,
         cycleId: Long,
     ): List<Entry> {
-        fun anchorOf(row: Row): Pair<Int, Long>? = row.canonicalIndex
-            ?.takeIf { row.song.queueTier == QueueTier.CONTEXT && it in canonical.indices }
-            ?.let { it to (row.cycleId ?: cycleId) }
+        val byVideoId by lazy(LazyThreadSafetyMode.NONE) {
+            HashMap<String, Int>(canonical.size).apply {
+                canonical.forEachIndexed { index, song -> putIfAbsent(song.videoId, index) }
+            }
+        }
+        fun anchorOf(row: Row): Pair<Int, Long>? {
+            if (row.song.queueTier != QueueTier.CONTEXT) return null
+            val index = row.canonicalIndex ?: byVideoId[row.song.videoId]
+            return index?.takeIf { it in canonical.indices }?.let { it to (row.cycleId ?: cycleId) }
+        }
         val currentAnchor = rows.getOrNull(currentIndex)?.let(::anchorOf)
         val anchors = HashSet<Pair<Int, Long>>()
         val ids = HashSet<String>()
-        return rows.mapIndexed { index, row ->
+        val entries = ArrayList<Entry>(rows.size)
+        rows.forEachIndexed { index, row ->
+            val ahead = index > currentIndex
+            val place = anchorOf(row)
+            val anchor = place?.takeIf { (index == currentIndex || it != currentAnchor) && anchors.add(it) }
+            // Only a row the listener queued has an id of its own and no place in the context.
+            val draggedIn = place == null && row.song.queueEntryId != null
+            if (row.song.queueTier == QueueTier.CONTEXT && anchor == null && !draggedIn) {
+                if (index == currentIndex) return emptyList()
+                if (ahead) return@forEachIndexed
+            }
             val id = row.song.queueEntryId?.takeIf { it.isNotBlank() && ids.add(it) }
-                ?: "saved:$index".also(ids::add)
+                ?: "row:$index".also(ids::add)
             val song = row.song.copy(queueEntryId = id)
-            val anchor = anchorOf(row)
-                ?.takeIf { (index == currentIndex || it != currentAnchor) && anchors.add(it) }
-            when {
+            entries += when {
                 anchor != null -> {
                     val key = canonical[anchor.first].contextEntryKey()
                     Entry(song, anchor.first, anchor.second, key.takeIf { it != song.contextEntryKey() })
@@ -77,6 +95,20 @@ object BoundedContextPersistence {
                 else -> Entry(song)
             }
         }
+        return entries
+    }
+
+    /**
+     * Whether [entry] is a context row that 1.61 wrote down as a queued one, which put it
+     * ahead of the whole list on the next start. A row the listener did move into the queue
+     * is excluded from the context's own order, which tells the two apart.
+     */
+    private fun wronglyQueued(entry: Entry, context: ContextSnapshot, window: QueueWindowSnapshot): Boolean {
+        val id = entry.song.queueEntryId.orEmpty()
+        if (id.startsWith("saved:")) return true
+        if (!id.startsWith("window:")) return false
+        val index = context.songs.indexOfFirst { it.videoId == entry.song.videoId }
+        return index >= 0 && window.excludedEntries.none { it.canonicalIndex == index }
     }
 
     data class State(
@@ -242,6 +274,7 @@ object BoundedContextPersistence {
         val userTail = state.entries
             .subList(state.currentIndex + 1, state.entries.size)
             .filter { it.song.queueTier == QueueTier.USER_QUEUE }
+            .filterNot { wronglyQueued(it, state.context, state.window) }
         val autoplayTail = state.entries
             .subList(state.currentIndex + 1, state.entries.size)
             .filter { it.song.queueTier == QueueTier.AUTOPLAY }

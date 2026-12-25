@@ -376,6 +376,55 @@ class BoundedContextPersistenceTest {
     }
 
     @Test
+    fun `rows that lost their place never come back as queued ones`() {
+        val canonical = List(6) { song("track-$it").copy(queueTier = QueueTier.CONTEXT) }
+        val source = QueueSource("Mix", PlaybackSourceType.BROWSE, "PL1")
+        val window = QueueWindow(6).startAt(1)
+        // The playing row and all those ahead as a desktop hands them back: no ids, no places.
+        val rows = listOf(BoundedContextPersistence.Row(canonical[0].copy(queueEntryId = "a"), 0, 0L)) +
+            (1..5).map { BoundedContextPersistence.Row(canonical[it], null, null) } +
+            BoundedContextPersistence.Row(canonical[3], null, null) +
+            BoundedContextPersistence.Row(song("other").copy(queueTier = QueueTier.CONTEXT), null, null)
+        val entries = BoundedContextPersistence.entriesOf(rows, 1, canonical, 0L)
+        assertTrue(entries.none { it.song.queueTier == QueueTier.USER_QUEUE })
+        val saved = requireNotNull(BoundedContextPersistence.encode(
+            state(canonical, source, window.snapshot(), entries, 1, sourceSnapshot = context(canonical, source)),
+        ))
+        val restored = requireNotNull(BoundedContextPersistence.restoreProjection(requireNotNull(BoundedContextPersistence.decode(saved))))
+        assertEquals(List(6) { "track-$it" }, restored.entries.map { it.song.videoId })
+    }
+
+    @Test
+    fun `a playing row outside the list leaves the restore to LastPlayed`() {
+        val canonical = List(3) { song("track-$it").copy(queueTier = QueueTier.CONTEXT) }
+        val stray = BoundedContextPersistence.Row(song("other").copy(queueTier = QueueTier.CONTEXT), null, null)
+        assertTrue(BoundedContextPersistence.entriesOf(listOf(stray), 0, canonical, 0L).isEmpty())
+    }
+
+    @Test
+    fun `rows an earlier version queued by mistake are put back in order`() {
+        val canonical = List(5) { song("track-$it").copy(queueTier = QueueTier.CONTEXT) }
+        val source = QueueSource("Mix", PlaybackSourceType.BROWSE, "PL1")
+        val window = QueueWindow(5).startAt(0)
+        assertTrue(window.exclude(QueueWindowEntry(4, 0L)))
+        fun queued(id: String, entry: String) = BoundedContextPersistence.Entry(
+            song(id).copy(queueTier = QueueTier.USER_QUEUE, queueEntryId = entry),
+        )
+        val entries = listOf(
+            BoundedContextPersistence.Entry(canonical[0].copy(queueEntryId = "now"), 0, 0L),
+            queued("track-3", "saved:3"), queued("track-2", "window:x"),
+            queued("track-4", "window:moved"), queued("picked", "own"),
+        )
+        val restored = requireNotNull(BoundedContextPersistence.restoreProjection(
+            state(canonical, source, window.snapshot(), entries, 0, sourceSnapshot = context(canonical, source)),
+        ))
+        assertEquals(
+            listOf("track-0", "track-4", "picked", "track-1", "track-2", "track-3"),
+            restored.entries.map { it.song.videoId },
+        )
+    }
+
+    @Test
     fun `a save that cannot be written does not leave the older one to be restored`() {
         val canonical = List(3) { song("track-$it") }
         val source = QueueSource("Mix", PlaybackSourceType.BROWSE, "PL1")

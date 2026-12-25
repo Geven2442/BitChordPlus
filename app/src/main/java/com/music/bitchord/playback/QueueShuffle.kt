@@ -555,6 +555,19 @@ object QueueShuffle {
         List(mediaItemCount) { getMediaItemAt(it) }
 }
 
+/**
+ * This item, standing in the queue exactly where [old] does: its entry, tier and place in the
+ * list being played. An item built afresh from a song has none of them, and a row that has lost
+ * its place is taken for one that was never part of the list.
+ */
+internal fun MediaItem.inPlaceOf(old: MediaItem): MediaItem = QueueShuffle.withQueueMetadata(
+    this,
+    newEntryId = old.queueEntryId,
+    newCanonicalIndex = old.canonicalIndex,
+    newTier = old.queueTier,
+    newContextCycleId = old.contextCycleId,
+)
+
 /** Repeat-all cycle identity for a bounded CONTEXT materialization. */
 const val EXTRA_CONTEXT_CYCLE_ID = "bitchord.contextCycleId"
 

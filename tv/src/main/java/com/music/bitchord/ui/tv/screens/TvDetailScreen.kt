@@ -101,6 +101,10 @@ fun TvDetailScreen(
     LaunchedEffect(browseId) { if (page == null) reopen() }
 
     val play: (List<Song>, Int) -> Unit = { songs, index ->
+        // In the order shown, whatever shuffle was left on from the last list.
+        if (!com.music.bitchord.data.listentogether.ListenTogether.state.value.controlsLocked) {
+            com.music.bitchord.playback.QueueShuffle.disableForNextQueue()
+        }
         scope.launch { mediaController?.playSongs(songs, index) }
         onNavigateToNowPlaying()
     }
