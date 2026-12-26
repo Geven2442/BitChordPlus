@@ -233,7 +233,6 @@ import com.music.bitchord.playback.beginRadioQueue
 import com.music.bitchord.playback.commitRadioQueue
 import com.music.bitchord.playback.moveQueueEntryToUser
 import com.music.bitchord.playback.moveQueueEntryToContext
-import com.music.bitchord.playback.replayFromHistory
 import com.music.bitchord.playback.QueueScreenUndo
 import com.music.bitchord.playback.removeQueueItemWithUndo
 import com.music.bitchord.playback.removeQueueEntriesWithUndo
@@ -2918,21 +2917,11 @@ private fun BitChordApp(
                     // The session applies the jump plan to its own player (see
                     // its seekTo override); editing the queue from here would
                     // round-trip every item through the controller and lose
-                    // their bounded-window metadata.
-                    val historySong = player.queue.getOrNull(index)
-                        ?.takeIf { index < c.currentMediaItemIndex }
-                    if (historySong == null) {
-                        c.seekTo(index, 0L)
-                        c.play()
-                    } else {
-                        // A history row plays again at the playhead, so what was
-                        // played after it stays history rather than coming back
-                        // as upcoming. The seek is the service's fallback.
-                        scope.launch {
-                            if (!c.replayFromHistory(index, historySong)) c.seekTo(index, 0L)
-                            c.play()
-                        }
-                    }
+                    // their bounded-window metadata. A row already played is a
+                    // plain seek there: no row moves, so Previous and Next go on
+                    // from it through the rows above and below, as shown.
+                    c.seekTo(index, 0L)
+                    c.play()
                 }
             },
             onRemoveFromQueue = { index ->

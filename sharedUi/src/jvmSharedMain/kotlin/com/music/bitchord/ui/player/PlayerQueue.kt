@@ -242,7 +242,7 @@ private fun QueueTrack.sameEntryAs(other: QueueTrack): Boolean =
     }
 
 /** A queue row the user tapped to play, and where it sat in the viewport. */
-private class QueueTap(val track: QueueTrack, val viewportOffset: Int, val fromHistory: Boolean) {
+private class QueueTap(val track: QueueTrack, val viewportOffset: Int) {
     /** Whether [playing] is the tapped entry, possibly after a jump re-created it. */
     fun matches(playing: QueueTrack): Boolean = track.sameEntryAs(playing) ||
         (track.song.videoId == playing.song.videoId && track.song.queueEntryId == playing.song.queueEntryId)
@@ -269,6 +269,23 @@ internal class QueueTracks(
     companion object {
         val EMPTY = QueueTracks(null, emptyList(), emptyList(), emptyList())
     }
+}
+
+/**
+ * The section each upcoming row is shown in, so that reading down the sections is always the
+ * order they play in. That is a row's own tier, except after going back to a song already
+ * played: the rows played since are upcoming again with whatever tiers they had, and one that
+ * plays before a queued song has to be listed before it.
+ */
+private fun upcomingSections(queue: List<Song>, currentIndex: Int): Array<QueueTier> {
+    val sections = Array(queue.size) { queue[it].queueTier }
+    for (index in queue.size - 2 downTo currentIndex + 1) {
+        val next = sections[index + 1]
+        if (next == QueueTier.USER_QUEUE || (next == QueueTier.CONTEXT && sections[index] == QueueTier.AUTOPLAY)) {
+            sections[index] = next
+        }
+    }
+    return sections
 }
 
 internal fun splitQueue(queue: List<Song>, currentIndex: Int, showHistory: Boolean = false): QueueTracks {
@@ -304,8 +321,9 @@ internal fun splitQueue(queue: List<Song>, currentIndex: Int, showHistory: Boole
     val user = ArrayList<QueueTrack>()
     val context = ArrayList<QueueTrack>()
     val autoplay = ArrayList<QueueTrack>()
+    val sections = upcomingSections(queue, currentIndex)
     for (index in currentIndex + 1 until queue.size) {
-        when (queue[index].queueTier) {
+        when (sections[index]) {
             QueueTier.USER_QUEUE -> user += track(index, "user")
             QueueTier.CONTEXT -> context += track(index, "context")
             QueueTier.AUTOPLAY -> autoplay += track(index, "autoplay")
@@ -556,7 +574,7 @@ internal fun InlineQueue(
         val row = latestTracks.rows.firstOrNull { it.timelineIndex == index }
         val offset = row?.let { r -> listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == r.key }?.offset }
         pendingTap[0] = if (row != null && offset != null) {
-            QueueTap(row, offset, fromHistory = latestTracks.history.any { it.key == row.key })
+            QueueTap(row, offset)
         } else null
         onJumpTo(index)
     }
@@ -569,9 +587,6 @@ internal fun InlineQueue(
         pendingTap[0] = null
         if (selectionState.active || drag.held != null) return@SideEffect
         anchoredTapKey[0] = playing.key
-        // A replayed history row only trades places with the old current track
-        // at the end of history; the rows on screen keep their keys and stay put.
-        if (tap.fromHistory) return@SideEffect
         // Hidden history leaves nothing above, so this clamps to the top.
         listState.requestScrollToItem(upcomingStartIndex(tracks, useSourceHeaders), -tap.viewportOffset)
     }
@@ -746,6 +761,11 @@ internal fun InlineQueue(
                 }
                 if (tracks.history.isNotEmpty()) {
                     items(tracks.history, key = { it.key }) { track ->
+                        val held = drag.held?.key == track.key
+                        if (held) {
+                            // As in [queueSection]: disposed mid-drag, no end callback runs.
+                            DisposableEffect(Unit) { onDispose { drag.end(track.key) } }
+                        }
                         SwipeableQueueRow(
                             track = track,
                             onClick = { jumpTo(track.timelineIndex) },
@@ -753,11 +773,16 @@ internal fun InlineQueue(
                             locked = controlsLocked,
                             selection = selectionState,
                             ready = !presentationPending,
-                            swipesEnabled = swipesEnabled,
+                            draggable = !controlsLocked,
+                            onDragStart = { drag.start(track.key, QueueSection.HISTORY) },
+                            onDrag = drag::drag,
+                            onDragEnd = { drag.end(track.key) },
+                            swipesEnabled = swipesEnabled && !held,
                             reduceAnimation = reduceAnimation,
                             canCommitSwipe = canCommitSwipe,
                             commitSwipe = commitSwipe,
-                            modifier = queueMotion(reduceAnimation, animateRowPlacement),
+                            modifier = if (held) Modifier.alpha(0f)
+                            else queueMotion(reduceAnimation, animateRowPlacement),
                         )
                     }
                 }

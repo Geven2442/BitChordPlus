@@ -36,6 +36,19 @@ class QueueHistoryDisplayTest {
     }
 
     @Test
+    fun `going back lists what is ahead in the order it plays`() {
+        // Back on "first": the radio song and the album already played, then what was queued.
+        val queue = listOf(song("first"), song("radio", QueueTier.AUTOPLAY), song("album"),
+            song("queued", QueueTier.USER_QUEUE), song("next"), song("more", QueueTier.AUTOPLAY))
+        val back = splitQueue(queue, 0, true)
+        assertEquals(listOf(1, 2, 3, 4, 5), back.rows.map { it.timelineIndex })
+        assertEquals(listOf("radio", "album", "queued"), back.user.map { it.song.videoId })
+        assertEquals(listOf("next"), back.context.map { it.song.videoId })
+        // Further on, only what is still ahead decides.
+        assertEquals(listOf("next"), splitQueue(queue, 3, true).context.map { it.song.videoId })
+    }
+
+    @Test
     fun `duplicates have distinct keys and retain their playback indices`() {
         val queue = List(4) { song("same") }
         val tracks = splitQueue(queue, 2, true)

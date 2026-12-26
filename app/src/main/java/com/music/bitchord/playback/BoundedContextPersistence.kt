@@ -283,7 +283,7 @@ object BoundedContextPersistence {
             .asSequence()
             .filter { it.canonicalIndex != null && it.cycleId != null }
             .associateBy { it.canonicalIndex!! to it.cycleId!! }
-        val upcoming = runCatching {
+        val planned = runCatching {
             BoundedQueuePlanner.physicalUpcoming(
                 window = restoredWindow,
                 repeatAll = repeatAll && BoundedQueuePlanner.canRepeat(
@@ -292,6 +292,14 @@ object BoundedContextPersistence {
                 count = MAX_CONTEXT_UPCOMING,
             )
         }.getOrNull() ?: return null
+        // The rows ahead as the player held them, then what the plan adds after them. The plan
+        // alone leaves out songs of a shuffle that were stepped back over with Previous, and
+        // puts back in place any the listener had dragged elsewhere.
+        val plannedCycles = planned.mapTo(hashSetOf(restoredWindow.cycleId)) { it.cycleId }
+        val held = anchoredEntries.keys
+            .filter { (_, cycleId) -> cycleId in plannedCycles }
+            .map { (canonicalIndex, cycleId) -> QueueWindowEntry(canonicalIndex, cycleId) }
+        val upcoming = (held + planned.filterNot(held.toHashSet()::contains)).take(MAX_CONTEXT_UPCOMING)
         val usedIds = (history + current + userTail + autoplayTail)
             .mapTo(HashSet()) { it.song.queueEntryId!! }
         val retainedAnchors = (history + current)

@@ -395,6 +395,23 @@ class BoundedContextPersistenceTest {
     }
 
     @Test
+    fun `stepping back through a shuffle and restarting keeps the order on screen`() {
+        val canonical = List(8) { song("track-$it").copy(queueTier = QueueTier.CONTEXT) }
+        val source = QueueSource("Mix", PlaybackSourceType.BROWSE, "PL1")
+        val window = QueueWindow(8, shuffleSeed = 7L).startAt(2, shuffle = true)
+        val order = window.order
+        repeat(4) { window.advance() }
+        repeat(3) { window.previous() }
+        val rows = order.map { BoundedContextPersistence.Row(canonical[it].copy(queueEntryId = "row-$it"), it, 0L) }
+        val entries = BoundedContextPersistence.entriesOf(rows, 1, canonical, 0L)
+        val restored = requireNotNull(BoundedContextPersistence.restoreProjection(
+            state(canonical, source, window.snapshot(), entries, 1, sourceSnapshot = context(canonical, source)),
+        ))
+        assertEquals(1, restored.currentIndex)
+        assertEquals(order.map { "track-$it" }, restored.entries.map { it.song.videoId })
+    }
+
+    @Test
     fun `a playing row outside the list leaves the restore to LastPlayed`() {
         val canonical = List(3) { song("track-$it").copy(queueTier = QueueTier.CONTEXT) }
         val stray = BoundedContextPersistence.Row(song("other").copy(queueTier = QueueTier.CONTEXT), null, null)
