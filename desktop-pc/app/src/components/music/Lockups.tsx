@@ -8,7 +8,7 @@ import { artistHref, hrefFor } from './links';
 import { playTrack, toTrack } from './play';
 import { isMusicItemCurrent, isTrackRowCurrent } from './nowPlayingMatch';
 import { PlayingIndicator } from './PlayingIndicator';
-import { TrackMenu } from './TrackMenu';
+import { TrackMenu, trackMenuArea } from './TrackMenu';
 
 const isPlayable = (item: MusicItem) => item.kind === 'song' || item.kind === 'video';
 
@@ -139,7 +139,7 @@ function LockupArtwork({ item, width, aspect, frame = aspect }: { item: MusicIte
 export function SquareLockup({ item, width = 220, frame }: { item: MusicItem; width?: number; frame?: number }) {
   const href = hrefFor(item);
   return (
-    <div className={lockup}>
+    <div className={lockup} {...trackMenuArea}>
       <LockupArtwork item={item} width={Math.max(width, 280)} aspect={1} frame={frame} />
       <div className={caption}>
         <div className={title}>
@@ -163,7 +163,7 @@ export function SquareLockup({ item, width = 220, frame }: { item: MusicItem; wi
 /** 16:9 video lockup (report §2, type C). */
 export function VideoLockup({ item, width = 300, frame }: { item: MusicItem; width?: number; frame?: number }) {
   return (
-    <div className={lockup}>
+    <div className={lockup} {...trackMenuArea}>
       <LockupArtwork item={item} width={width} aspect={16 / 9} frame={frame} />
       <div className={caption}>
         <div className={title}>
@@ -205,7 +205,7 @@ export function TrackLockup({ item, onPlay }: { item: MusicItem; onPlay?: () => 
   const onArtClick = () => (current ? togglePlay() : play());
   return (
     // Art column (40px square or 71px video, plus a 12px gap), content, menu; 55px tall.
-    <div className="group/track grid h-[55px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 py-[7.5px] pr-3.5 pl-0 [contain:layout_style]">
+    <div className="group/track grid h-[55px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 py-[7.5px] pr-3.5 pl-0 [contain:layout_style]" {...trackMenuArea}>
       <button
         className={`group/art relative rounded-artwork-sm ${item.wide ? 'w-[71px]' : 'w-10'}`}
         aria-label={playing ? `Pause ${item.title}` : `Play ${item.title}`}

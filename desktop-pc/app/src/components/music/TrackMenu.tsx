@@ -36,6 +36,7 @@ import {
   MenuQuickActions,
   MenuSeparator,
   type MenuPlacement,
+  type MenuPoint,
 } from '@/components/Menu';
 import {
   useAddToPlaylist,
@@ -822,10 +823,14 @@ function TrackMenuItems({
   );
 }
 
+/** Marks the row or card whose right-click opens the menu of the [TrackMenu] inside it. */
+export const trackMenuArea = { 'data-track-menu-area': '' };
+
 /**
  * The ⋯ button for a track: `'now-playing'` (miniplayer & full-screen player)
  * or `'outside'` (track rows, cards, and search results), matching Android's
- * SongActionsMenu without "Remove from cache".
+ * SongActionsMenu without "Remove from cache". A right-click anywhere in the
+ * enclosing [trackMenuArea] opens the same menu at the pointer.
  */
 export function TrackMenu({
   track,
@@ -846,31 +851,49 @@ export function TrackMenu({
   /** Told when the menu opens and closes; most mounts don't need to know. */
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const close = useCallback(() => setAnchor(null), []);
+  const button = useRef<HTMLButtonElement>(null);
+  const [opened, setOpened] = useState<{ anchor: HTMLElement; at?: MenuPoint; id: number } | null>(null);
+  const open = opened !== null;
+  const close = useCallback(() => setOpened(null), []);
   useEffect(() => {
-    onOpenChange?.(anchor !== null);
-  }, [anchor, onOpenChange]);
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
+
+  useEffect(() => {
+    const anchor = button.current;
+    const area = anchor?.closest<HTMLElement>('[data-track-menu-area]');
+    if (!anchor || !area) return;
+    const onContextMenu = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpened((was) => ({ anchor, at: { x: event.clientX, y: event.clientY }, id: (was?.id ?? 0) + 1 }));
+    };
+    area.addEventListener('contextmenu', onContextMenu);
+    return () => area.removeEventListener('contextmenu', onContextMenu);
+  }, []);
 
   return (
     <>
       <button
+        ref={button}
         className={className}
         aria-label={`More options for ${track.title}`}
         aria-haspopup="menu"
-        aria-expanded={anchor !== null}
-        data-open={anchor !== null || undefined}
+        aria-expanded={open}
+        data-open={open || undefined}
         onClick={(event) => {
           event.stopPropagation();
-          setAnchor(anchor ? null : event.currentTarget);
+          setOpened(open ? null : { anchor: event.currentTarget, id: 0 });
         }}
         onDoubleClick={(event) => event.stopPropagation()}
       >
         <MoreHorizontal size={18} strokeWidth={2} />
       </button>
-      {anchor && (
+      {opened && (
         <Menu
-          anchor={anchor}
+          key={opened.id}
+          anchor={opened.anchor}
+          at={opened.at}
           placement={placement}
           onClose={close}
           label={track.title}

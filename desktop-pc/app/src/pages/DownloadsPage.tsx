@@ -26,7 +26,7 @@ import { Artwork } from '@/components/music/Artwork';
 import { detailButton } from '@/components/music/DetailHeader';
 import { ExplicitBadge } from '@/components/music/ExplicitBadge';
 import { PlayingIndicator } from '@/components/music/PlayingIndicator';
-import { TrackMenu } from '@/components/music/TrackMenu';
+import { TrackMenu, trackMenuArea } from '@/components/music/TrackMenu';
 import { albumHref, artistHref, formatDuration } from '@/components/music/links';
 import { isTrackRowCurrent } from '@/components/music/nowPlayingMatch';
 import { playList, shuffleList, type ListContext } from '@/components/music/play';
@@ -845,7 +845,7 @@ export default function DownloadsPage() {
               const checked = selectedIds.has(entry.videoId);
               const onTogglePlay = () => (isCurrent ? togglePlay() : playList(filteredTracks, idx, DOWNLOADS_CONTEXT));
               return (
-                <li key={entry.videoId} data-current={isCurrent || undefined} className="group flex min-w-0 flex-col">
+                <li key={entry.videoId} data-current={isCurrent || undefined} className="group flex min-w-0 flex-col" {...trackMenuArea}>
                   <div className="group/art relative mb-2 overflow-hidden rounded-artwork-md bg-quinary artwork-stroke">
                     <Artwork src={entry.track.thumbnail} displayWidth={280} radius="var(--radius-artwork-medium)" />
                     {isCurrent && (
@@ -942,6 +942,7 @@ export default function DownloadsPage() {
               return (
                 <div
                   key={entry.videoId}
+                  {...trackMenuArea}
                   role="row"
                   data-current={isCurrent || undefined}
                   onClick={() => {

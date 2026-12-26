@@ -15,7 +15,7 @@ import {
 import { ExplicitBadge } from '@/components/music/ExplicitBadge';
 import { PillLoader } from '@/components/PillLoader';
 import { FavoriteButton } from '@/components/music/FavoriteButton';
-import { TrackMenu } from '@/components/music/TrackMenu';
+import { TrackMenu, trackMenuArea } from '@/components/music/TrackMenu';
 import { albumHref } from '@/components/music/links';
 import { MotionArtwork } from '@/components/music/MotionArtwork';
 import { VideoSurface } from '@/components/music/VideoSurface';
@@ -948,7 +948,7 @@ export function FullScreenPlayer() {
           </div>
 
           <div data-fs-controls className="will-change-[transform,opacity]">
-            <div className={`flex items-center gap-3${theater ? '' : ' mt-[clamp(20px,3.2vh,32px)]'}${column ? ' max-md:mt-0' : ''}`}>
+            <div {...trackMenuArea} className={`flex items-center gap-3${theater ? '' : ' mt-[clamp(20px,3.2vh,32px)]'}${column ? ' max-md:mt-0' : ''}`}>
             {/* As the mini player's: the title opens the album, each credited name its artist. */}
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex min-w-0 items-center">

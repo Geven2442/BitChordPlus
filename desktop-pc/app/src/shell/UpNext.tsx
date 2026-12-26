@@ -1,7 +1,7 @@
 ﻿import { party, useParty } from '@/party/listenTogether';
 import { Infinity as InfinityIcon, MoreHorizontal, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
+import { Menu, MenuHeader, MenuItem, MenuSeparator, type MenuPoint } from '@/components/Menu';
 import { desktop, useBitPerfectBypass } from '@/desktop';
 import { Artwork } from '@/components/music/Artwork';
 import { formatDuration } from '@/components/music/links';
@@ -29,9 +29,10 @@ function Row({
   dragging: boolean;
 }) {
   const { jumpTo, removeAt, playNext } = usePlayer.getState();
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const [opened, setOpened] = useState<{ at?: MenuPoint; id: number } | null>(null);
   const [over, setOver] = useState(false);
-  const close = useCallback(() => setAnchor(null), []);
+  const close = useCallback(() => setOpened(null), []);
   const { track } = entry;
 
   return (
@@ -55,6 +56,13 @@ function Row({
         onDropAt(at);
       }}
       onDoubleClick={() => jumpTo(at)}
+      onContextMenu={(e) => {
+        // A right-click in the open menu bubbles here through its portal.
+        if (!e.currentTarget.contains(e.target as Node)) return;
+        e.preventDefault();
+        const { clientX: x, clientY: y } = e;
+        setOpened((was) => ({ at: { x, y }, id: (was?.id ?? 0) + 1 }));
+      }}
     >
       <div className={`relative h-10 ${track.video ? 'w-[71px]' : 'w-10'}`}>
         <Artwork
@@ -79,17 +87,18 @@ function Row({
       <div className="relative grid items-center justify-items-end">
         <span className="type-body tabular-nums text-secondary group-hover/row:invisible group-has-[[data-open]]/row:invisible">{formatDuration(track.durationSec)}</span>
         <button
+          ref={more}
           className="absolute inset-y-0 right-0 my-auto hidden size-7 place-items-center rounded-full text-key group-hover/row:grid data-open:grid"
           aria-label={`More options for ${track.title}`}
           aria-haspopup="menu"
-          data-open={anchor !== null || undefined}
-          onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+          data-open={opened !== null || undefined}
+          onClick={() => setOpened(opened ? null : { id: 0 })}
         >
           <MoreHorizontal size={16} />
         </button>
       </div>
-      {anchor && (
-        <Menu anchor={anchor} onClose={close} label={track.title}>
+      {opened && more.current && (
+        <Menu key={opened.id} anchor={more.current} at={opened.at} onClose={close} label={track.title}>
           <MenuItem onSelect={() => (close(), jumpTo(at))}>Play Now</MenuItem>
           <MenuItem
             onSelect={() => {

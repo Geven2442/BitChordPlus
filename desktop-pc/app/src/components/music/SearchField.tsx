@@ -6,7 +6,7 @@ import type { MusicItem } from '@/data/music/types';
 import { Artwork } from './Artwork';
 import { hrefFor } from './links';
 import { playTrack, toTrack } from './play';
-import { TrackMenu } from './TrackMenu';
+import { TrackMenu, trackMenuArea } from './TrackMenu';
 
 type Option = { kind: 'query'; text: string; typed: string; rest: string } | { kind: 'item'; item: MusicItem };
 
@@ -132,6 +132,7 @@ export function SearchField({ initial, onSearch }: { initial: string; onSearch: 
               aria-selected={i === active}
               className={option.kind === 'query' ? hint : `${lockup} ${playable ? lockupMenuCols : lockupCols}`}
               data-active={i === active || undefined}
+              {...trackMenuArea}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(option)}

@@ -4,9 +4,17 @@ import { createPortal } from 'react-dom';
 
 export type MenuPlacement = 'above-start' | 'above-end' | 'below-start' | 'below-end';
 
+/** Where the pointer was, in the window. */
+export interface MenuPoint {
+  x: number;
+  y: number;
+}
+
 interface MenuProps {
   /** The element the menu opens from. */
   anchor: HTMLElement;
+  /** Opens at this point instead (a right-click); [anchor] then only takes the focus back. */
+  at?: MenuPoint;
   placement?: MenuPlacement;
   onClose: () => void;
   label: string;
@@ -18,6 +26,8 @@ interface MenuProps {
 }
 
 const MENU_RADIUS = 16;
+/** The least a menu keeps from the window's edges. */
+const EDGE = 8;
 
 function originFor(placement: MenuPlacement): string {
   if (placement === 'above-start') return 'bottom left';
@@ -35,6 +45,7 @@ function anchorRadiusPx(anchor: HTMLElement, rect: DOMRect): number {
 /** Contextual glass menu that morphs from its trigger button's bounds. */
 export function Menu({
   anchor,
+  at,
   placement = 'below-end',
   onClose,
   label,
@@ -48,9 +59,21 @@ export function Menu({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealAnchorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [closing, setClosing] = useState(false);
+  // Fixed for the menu's life, as its position is.
+  const [point] = useState(at);
+  const boundsOf = useCallback(() => (point ? new DOMRect(point.x, point.y, 0, 0) : anchor.getBoundingClientRect()), [anchor, point]);
 
   // Anchor the menu's corner directly onto the trigger button so the circle expands out of its exact spot.
   const [position] = useState<React.CSSProperties>(() => {
+    if (point) {
+      // Towards the wider side; its height is only known once laid out (see the effect below).
+      const side = point.x > window.innerWidth / 2 && point.x + 300 > window.innerWidth;
+      return {
+        ...(side ? { right: Math.max(EDGE, window.innerWidth - point.x) } : { left: Math.max(EDGE, point.x) }),
+        top: Math.max(EDGE, point.y),
+        maxHeight: window.innerHeight - 2 * EDGE,
+      };
+    }
     const rect = anchor.getBoundingClientRect();
     const pad = 8;
     const width = matchWidth ? { minWidth: rect.width } : {};
@@ -86,8 +109,8 @@ export function Menu({
       }
 
       const menuRect = el.getBoundingClientRect();
-      const anchorRect = anchor.getBoundingClientRect();
-      const targetR = anchorRadiusPx(anchor, anchorRect);
+      const anchorRect = boundsOf();
+      const targetR = point ? MENU_RADIUS : anchorRadiusPx(anchor, anchorRect);
 
       // Lock inner width so items don't wrap while collapsing.
       if (inner) {
@@ -124,7 +147,7 @@ export function Menu({
         if (refocus) anchor.focus();
       }, 310);
     },
-    [anchor, onClose],
+    [anchor, boundsOf, onClose, point],
   );
 
   useLayoutEffect(() => {
@@ -135,11 +158,25 @@ export function Menu({
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const prevAnchorTransition = anchor.style.transition;
 
-    anchor.style.transition = 'none';
-    anchor.style.opacity = '0';
+    // The button turns into the menu, except when the menu opened at the pointer.
+    if (!point) {
+      anchor.style.transition = 'none';
+      anchor.style.opacity = '0';
+    }
+
+    // A menu opened low in the window moves up until all of it shows, and again when a
+    // submenu makes it taller.
+    const keepInWindow = () => {
+      const top = Math.max(EDGE, window.innerHeight - EDGE - el.offsetHeight);
+      if (el.offsetTop > top) el.style.top = `${top}px`;
+    };
+    const sizes = point && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(keepInWindow) : null;
 
     if (reducedMotion) {
+      if (point) keepInWindow();
+      sizes?.observe(el);
       return () => {
+        sizes?.disconnect();
         anchor.style.opacity = '';
         anchor.style.transition = prevAnchorTransition;
       };
@@ -155,8 +192,9 @@ export function Menu({
 
     const fullW = el.offsetWidth;
     const fullH = el.offsetHeight;
-    const anchorRect = anchor.getBoundingClientRect();
-    const startR = anchorRadiusPx(anchor, anchorRect);
+    if (point) keepInWindow();
+    const anchorRect = boundsOf();
+    const startR = point ? MENU_RADIUS : anchorRadiusPx(anchor, anchorRect);
 
     if (inner) {
       inner.style.width = `${inner.offsetWidth}px`;
@@ -198,12 +236,14 @@ export function Menu({
           el.style.overflow = '';
           el.style.willChange = 'auto';
           if (inner) inner.style.width = '';
+          sizes?.observe(el);
         }
       }, 520);
     });
 
     return () => {
       cancelAnimationFrame(raf);
+      sizes?.disconnect();
       if (settleTimer) clearTimeout(settleTimer);
       if (closeTimer.current) clearTimeout(closeTimer.current);
       if (revealAnchorTimer.current) clearTimeout(revealAnchorTimer.current);
@@ -221,7 +261,7 @@ export function Menu({
       anchor.style.opacity = '';
       anchor.style.transition = prevAnchorTransition;
     };
-  }, [anchor]);
+  }, [anchor, boundsOf, point]);
 
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
@@ -261,6 +301,16 @@ export function Menu({
       <div
         className={`fixed inset-0 z-[calc(var(--z-contextual-menus)-1)] ${closing ? 'pointer-events-none' : ''}`}
         onPointerDown={() => requestClose()}
+        onContextMenu={(event) => {
+          // A right-click past an open menu asks for the one of what is under it.
+          event.preventDefault();
+          event.stopPropagation();
+          const { clientX, clientY, currentTarget } = event;
+          document
+            .elementsFromPoint(clientX, clientY)
+            .find((el) => el !== currentTarget && !panel.current?.contains(el))
+            ?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY }));
+        }}
         aria-hidden="true"
       />
       <div
@@ -269,8 +319,9 @@ export function Menu({
         style={position}
         role="menu"
         aria-label={label}
+        onContextMenu={(event) => event.preventDefault()}
       >
-        <div ref={content} style={{ transformOrigin: originFor(placement) }}>
+        <div ref={content} style={{ transformOrigin: point ? `top ${'right' in position ? 'right' : 'left'}` : originFor(placement) }}>
           {children}
         </div>
       </div>

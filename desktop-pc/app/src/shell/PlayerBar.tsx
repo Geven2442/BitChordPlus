@@ -12,7 +12,7 @@ import {
 } from '@/components/icons/Transport';
 import { FavoriteButton } from '@/components/music/FavoriteButton';
 import { PillLoader } from '@/components/PillLoader';
-import { TrackMenu } from '@/components/music/TrackMenu';
+import { TrackMenu, trackMenuArea } from '@/components/music/TrackMenu';
 import { highestArtwork } from '@/lib/artwork';
 import { meshPalette } from '@/lib/meshPalette';
 import { usePlayer } from '@/state/player';
@@ -222,6 +222,7 @@ export function PlayerBar() {
             />
           </div>
           <div
+            {...trackMenuArea}
             className="relative z-1 grid size-full grid-cols-[184px_minmax(180px,427px)_minmax(57px,auto)] items-center"
             style={{
               opacity: contentHidden ? 0 : 1,

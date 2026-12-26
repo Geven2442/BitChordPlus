@@ -10,7 +10,7 @@ import { albumHref, artistHref, formatDuration } from './links';
 import { playList, playTrack, prepareTrack, type ListContext } from './play';
 import { isTrackRowCurrent } from './nowPlayingMatch';
 import { PlayingIndicator } from './PlayingIndicator';
-import { TrackMenu } from './TrackMenu';
+import { TrackMenu, trackMenuArea } from './TrackMenu';
 
 type Variant = 'album' | 'playlist';
 
@@ -114,6 +114,7 @@ function Row({ track, variant, position, fallbackArtwork, fallbackArtists, sourc
 
   return (
     <div
+      {...trackMenuArea}
       className={`${row} ${rowVariant[variant]}`}
       data-variant={variant}
       data-current={current || undefined}
