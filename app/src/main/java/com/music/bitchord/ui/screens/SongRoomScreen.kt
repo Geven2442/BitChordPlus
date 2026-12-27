@@ -668,4 +668,4 @@ private fun Note(text: String) {
 }
 
 private const val REFRESH_MS = 2_500L
-private const val SERVER_GUIDE = "https://github.com/Geven2442/BitChordPlus/tree/main/songroom-relay#readme"
+private const val SERVER_GUIDE = "https://geven2442.github.io/BitChordPlus/songroom/"

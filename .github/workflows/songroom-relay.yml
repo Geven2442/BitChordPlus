@@ -63,3 +63,19 @@ jobs:
             -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
             https://ktv.test.example:9443/host | tee code || true
           grep -q 101 code
+
+  cloudflare:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: songroom-relay/cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # On its own, as the deploy button copies it: nothing from outside this folder.
+      - run: diff ../closed.html src/closed.html
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npx wrangler deploy --dry-run

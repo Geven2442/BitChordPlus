@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0d">
+<title>點歌房伺服器</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Segoe UI",Roboto,sans-serif;background:#0b0b0d;color:#fff;min-height:100dvh;display:grid;place-items:center;padding:24px;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:420px;text-align:center}
+h1{font-size:28px;line-height:1.25;font-weight:800;letter-spacing:-.02em;margin-bottom:10px}
+p{color:#ffffffa6;margin-bottom:24px}
+#qr{width:232px;margin:0 auto 24px;border-radius:20px;overflow:hidden;background:#fff}
+#qr svg{display:block;width:100%;height:auto}
+a,button{display:grid;place-items:center;width:100%;height:54px;border:0;border-radius:27px;font-family:inherit;font-size:17px;font-weight:700;text-decoration:none;cursor:pointer;background:#ffffff1f;color:#fff;margin-bottom:12px}
+.main{background:#fff;color:#000}
+#guide{background:none;height:auto;padding:10px;margin:4px 0 0;font-size:15px;color:#ffffffa6;text-decoration:underline;text-underline-offset:3px}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1 id="h"></h1><p id="p" role="status"></p>
+<div id="qr" hidden>__QR__</div>
+<button id="claim" class="main" hidden></button>
+<a id="open" class="main" hidden></a><button id="copy" hidden></button>
+<a id="guide" href="https://geven2442.github.io/BitChordPlus/songroom/"></a>
+</main>
+<script>
+(function(){
+'use strict';
+var claimed=__CLAIMED__,ZH=/^zh/i.test(navigator.language||'zh'),phone=/Android/i.test(navigator.userAgent),$=function(id){return document.getElementById(id)};
+var T=ZH?{h:'點歌房伺服器',scan:'架好了。用放歌的那支手機掃這個，繼續設定。',here:'沒辦法掃，就在這裡設定',first:'架好了，還沒有主人。在放歌的那支手機按下面的按鈕，它就是你的了。',claim:'這是我的伺服器',
+ key:'按「加到 BitChord+」，之後開的點歌房就會走這台伺服器。',keep:'金鑰只會出現這一次，先加好再關掉這頁。別傳給來點歌的人。',open:'加到 BitChord+',copy:'複製連結',copied:'已複製',guide:'使用說明',
+ taken:'這台伺服器已經設定好了。要加另一支手機，在 BitChord+ 的「設定 → 點歌房」按「加到另一支手機或給朋友」。',lost:'剛剛有人先設定了。如果不是你，請看使用說明的「換手機，或金鑰弄丟了」重設。',failed:'連不上，再按一次試試。'}
+ :{h:'Song room server',scan:'It’s running. Scan this with the phone that plays to go on.',here:'Can’t scan? Set up here',first:'It’s running and has no owner yet. On the phone that plays, press the button below to make it yours.',claim:'This is my server',
+ key:'Press “Add to BitChord+” and the rooms you open will use this server.',keep:'The key is shown only this once, so add it before you close this page. Don’t send it to guests.',open:'Add to BitChord+',copy:'Copy link',copied:'Copied',guide:'Guide',
+ taken:'This server is set up. To add another phone, use “Add another phone or a friend’s” in BitChord+ under Settings → Song room.',lost:'Somebody set it up just before you. If that wasn’t you, see the guide to reset it.',failed:'Couldn’t connect. Press again.'};
+document.title=T.h;$('h').textContent=T.h;$('claim').textContent=T.claim;$('open').textContent=T.open;$('copy').textContent=T.copy;$('guide').textContent=T.guide;
+function show(key,once){
+ var link=location.origin+'/setup#'+key;$('p').textContent=T.key+(once?T.keep:'');$('claim').hidden=$('qr').hidden=true;
+ $('open').hidden=$('copy').hidden=false;$('open').href='bitchord://songroom?server='+encodeURIComponent(link);
+ $('copy').onclick=function(){navigator.clipboard.writeText(link).then(function(){$('copy').textContent=T.copied})}}
+var given=location.hash.slice(1);
+if(/^[A-Za-z0-9_-]{24,128}$/.test(given))return show(given);
+if(claimed){$('p').textContent=T.taken;return}
+$('claim').hidden=false;
+if(phone)$('p').textContent=T.first;else{$('p').textContent=T.scan;$('qr').hidden=false;$('claim').className='';$('claim').textContent=T.here}
+$('claim').onclick=function(){$('claim').disabled=true;
+ fetch('/claim',{method:'POST',headers:{'X-Claim':'1'}}).then(function(r){return r.json()}).then(function(a){
+  if(a.key){history.replaceState(null,'','/setup#'+a.key);show(a.key,true)}else if(a.error==='claimed'){$('p').textContent=T.lost;$('claim').hidden=$('qr').hidden=true}else throw 0
+ }).catch(function(){$('p').textContent=T.failed;$('claim').disabled=false})};
+})();
+</script>
+</body>
+</html>

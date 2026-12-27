@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="讓朋友不用連同一個 Wi-Fi，也能在 BitChord+ 的點歌房點歌。">
+<title>點歌房伺服器怎麼架｜BitChord+</title>
+<style>
+:root{--bg:#0b0b0d;--card:#18181b;--in:#0b0b0d;--text:#fff;--dim:#a8a8b0;--line:#ffffff1a;--btn:#fff;--onbtn:#000;--tag:#ffffff1c}
+@media (prefers-color-scheme:light){:root{--bg:#f5f5f7;--card:#fff;--in:#f0f0f3;--text:#111;--dim:#5c5c66;--line:#0000001a;--btn:#111;--onbtn:#fff;--tag:#0000000f}}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px;-webkit-text-size-adjust:100%}
+body{font:17px/1.7 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+main{max-width:680px;margin:0 auto;padding:max(40px,env(safe-area-inset-top)) 20px calc(72px + env(safe-area-inset-bottom))}
+h1{font-size:34px;line-height:1.2;font-weight:800;letter-spacing:-.02em;margin-bottom:12px}
+h2{font-size:24px;line-height:1.3;font-weight:800;letter-spacing:-.01em;margin:56px 0 8px}
+h3{font-size:18px;font-weight:700;margin:28px 0 4px}
+p{margin:8px 0}
+.lead{color:var(--dim)}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+/* Which way */
+nav{margin:28px 0 0;border-radius:20px;background:var(--card);overflow:hidden}
+nav a{display:flex;align-items:center;gap:14px;padding:16px 18px;text-decoration:none;border-top:1px solid var(--line)}
+nav a:first-child{border:0}
+nav span{flex:1;min-width:0}
+nav b{display:block;line-height:1.4}
+nav small{display:block;color:var(--dim);font-size:15px;line-height:1.5}
+nav svg{flex:none;color:var(--dim)}
+.tag{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:9px;background:var(--btn);color:var(--onbtn);font-size:13px;font-weight:700;vertical-align:2px}
+/* Steps */
+ol{padding:0;margin:20px 0;list-style:none;counter-reset:n}
+ol>li{position:relative;padding:0 0 22px 46px;counter-increment:n}
+ol>li::before{content:counter(n);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--tag);display:grid;place-items:center;font-size:15px;font-weight:700}
+ol>li:not(:last-child)::after{content:"";position:absolute;left:14.5px;top:36px;bottom:6px;width:1px;background:var(--line)}
+ul{padding-left:22px;margin:10px 0}
+.big{display:grid;place-items:center;min-height:54px;padding:8px 20px;margin:14px 0 6px;border-radius:27px;background:var(--btn);color:var(--onbtn);font-weight:700;text-decoration:none;width:100%;border:0;font-family:inherit;font-size:inherit;cursor:pointer}
+.box{margin:16px 0;padding:16px 18px;border-radius:16px;background:var(--card)}
+.box p:first-child{margin-top:0}.box p:last-child{margin-bottom:0}
+/* Commands */
+.cmd{margin:10px 0;border-radius:14px;background:var(--card);overflow:hidden}
+pre{padding:14px 16px;overflow-x:auto;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd button{width:100%;min-height:44px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:2px 6px;border-radius:6px;background:var(--tag);overflow-wrap:anywhere}
+label{display:block;margin:20px 0 6px;font-weight:600}
+input{width:100%;height:50px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{padding:15px 0;font-weight:600;cursor:pointer}
+details>*:last-child{margin-bottom:16px}
+#en{color:var(--dim);font-size:16px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+<h1>點歌房伺服器怎麼架</h1>
+<p class="lead">架一台小伺服器，朋友用行動網路或在別的地方，也能掃 QR code 點歌。它只轉送點歌的請求，不放歌，也不會把大家點了什麼存下來。</p>
+<div class="box"><p>朋友都在旁邊、連得到同一個 Wi-Fi 或你的熱點嗎？<b>那就不用架</b>，直接開點歌房就好。</p></div>
+
+<h2 id="which">選一種方法</h2>
+<nav>
+ <a href="#friend"><span><b>借朋友的</b><small>朋友已經有伺服器，掃一下就好</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+ <a href="#cloudflare"><span><b>Cloudflare 免費版<span class="tag">最簡單</span></b><small>不用電腦、網域，也不用設定路由器</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+ <a href="#own"><span><b>自己的電腦</b><small>有一直開著的 Linux 電腦和網域，沒有每日用量上限</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+</nav>
+
+<h3 id="ai">不想自己看？讓 AI 帶你做</h3>
+<p class="lead">複製下面這段，貼給 ChatGPT、Claude 或 Gemini，它會先問你的狀況，再一步一步帶你做。</p>
+<button class="big" id="askai" type="button">複製給 AI</button>
+<details><summary>看看會複製什麼</summary><div class="cmd"><pre id="prompt">請帶我架一台「點歌房伺服器」，我不懂技術，請用繁體中文、一次只講一個步驟，等我說好了再講下一步。
+
+【這是什麼】
+BitChord+ 是 Android 的音樂 App，裡面的「點歌房」讓朋友掃 QR code 點歌到我的手機。平常只有同一個 Wi-Fi 的人能點；架了這台伺服器，朋友用行動網路也能點。伺服器只轉送點歌的請求，不放歌。
+完整說明：https://geven2442.github.io/BitChordPlus/songroom/
+程式碼：https://github.com/Geven2442/BitChordPlus/tree/main/songroom-relay
+
+【先問我，再決定用哪種方法】
+1. 朋友是不是都在旁邊、能連同一個 Wi-Fi？是的話不用架，直接開點歌房。
+2. 有沒有朋友已經架好、願意借我？有就用方法 A。
+3. 我有沒有一直開著的 Linux 電腦、一個網域、家裡的公用 IP？三樣都有才考慮方法 C 或 D。其他情況一律用方法 B。
+
+【方法 A：借朋友的】
+朋友的 BitChord+（1.66 以上）→ 設定 → 點歌房 →「加到另一支手機或給朋友」，我用手機掃那個 QR code，再按「加到 BitChord+」。
+
+【方法 B：Cloudflare 免費版，最簡單】
+需要 Cloudflare 和 GitHub 帳號，都能免費註冊。
+1. 打開 https://deploy.workers.cloudflare.com/?url=https://github.com/Geven2442/BitChordPlus/tree/main/songroom-relay/cloudflare ，登入並連結 GitHub，設定都不用改，按部署。
+2. 打開部署後拿到的 workers.dev 網址。用電腦開會出現 QR code，拿放歌的手機掃。
+3. 在手機上按「這是我的伺服器」，再按「加到 BitChord+」。部署完要馬上做，第一個按的人就是主人。
+免費額度每天 10 萬次請求，大約 10 個人連續點 6 個多小時，台灣時間早上 8 點重新計算。
+
+【方法 C：自己的 Linux 電腦，Docker 裡已經有 Caddy】
+1. 執行：curl -fsSL https://raw.githubusercontent.com/Geven2442/BitChordPlus/main/songroom-relay/install.sh | bash -s -- <span class="d">ktv.example.com</span> 8443
+2. 路由器加通訊埠轉發：外部 TCP 8443 → 這台電腦的 8443。
+3. 用放歌的手機掃終端機上的 QR code，按「加到 BitChord+」。
+
+【方法 D：自己的 Linux 電腦，從零開始】
+先裝 Docker，把網域指到我的公用 IP，路由器把外部 TCP 80 和 443 轉到這台電腦。
+1. 執行：docker run -d --name caddy --restart unless-stopped --network host -v caddy_data:/data caddy:2 caddy reverse-proxy --from <span class="d">ktv.example.com</span> --to 127.0.0.1:8790
+2. 執行：curl -fsSL https://raw.githubusercontent.com/Geven2442/BitChordPlus/main/songroom-relay/install.sh | bash -s -- --behind-proxy https://<span class="d">ktv.example.com</span>
+3. 用放歌的手機掃終端機上的 QR code，按「加到 BitChord+」。
+如果 80 或 443 已經有別的程式在用，不要停掉它，先問我那是什麼。
+
+【怎麼確認成功】
+- 手機關掉 Wi-Fi，用行動網路打開「伺服器網址/healthz」，要看到 {"ok":true}。
+- BitChord+ → 設定 → 點歌房 → 開點歌房，「任何網路都能點歌」顯示「已連上」，QR code 換成「任何網路」。
+
+【常見問題】
+- 換手機：舊手機按「加到另一支手機或給朋友」，新手機掃。
+- 舊手機不在了：方法 B 在 Worker 的「設定 → 變數」新增 RESET，值填 1（以後再重設就換別的數字），部署後重新打開網址設定；方法 C、D 執行 docker exec songroom-relay /relay link，再用新手機掃。
+- 顯示「金鑰不對」：在 App 移除這台伺服器，再重新加一次。
+
+【你要遵守的】
+- 指令裡的 ktv.example.com 要換成我的網域，先問我是什麼。
+- 設定連結（網址裡 setup# 後面那串）是金鑰，不要叫我貼給你，截圖也提醒我先遮掉。
+- 上面沒寫到的地方，先看完整說明或告訴我你不確定，不要自己編指令。
+- 不要叫我刪掉或停掉電腦上原本的服務。</pre></div></details>
+
+<h2 id="friend">借朋友的</h2>
+<ol>
+ <li>請朋友打開 BitChord+，到「設定 → 點歌房」，按「加到另一支手機或給朋友」。</li>
+ <li>用你的手機掃他畫面上的 QR code，按「加到 BitChord+」。</li>
+</ol>
+<p class="lead">兩邊都要更新到 1.66 以上。所有人加起來最多同時開 5 間房。</p>
+
+<h2 id="cloudflare">Cloudflare 免費版</h2>
+<p class="lead">需要一個 Cloudflare 帳號和一個 GitHub 帳號，都可以免費註冊。</p>
+<ol>
+ <li>按下面的按鈕，登入 Cloudflare，照畫面連結你的 GitHub。
+  <a class="big" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Geven2442/BitChordPlus/tree/main/songroom-relay/cloudflare">部署到 Cloudflare</a></li>
+ <li>設定都不用改，直接按部署，等它跑完。</li>
+ <li>打開它給你的網址，結尾是 <code>workers.dev</code>。用電腦開會出現 QR code，拿<b>放歌的那支手機</b>掃。</li>
+ <li>在手機上按「這是我的伺服器」，再按「加到 BitChord+」。</li>
+</ol>
+<div class="box"><p><b>部署完馬上做第 3、4 步。</b>第一個按「這是我的伺服器」的人就是主人，之後別人打開也拿不到金鑰。</p></div>
+<h3>免費額度夠用嗎？</h3>
+<p>免費方案每天有 10 萬次請求，大約是 10 個人連續開著點歌頁 6 個多小時。用完當天就不能再從外面點歌，台灣時間早上 8 點重新計算。這時連同一個 Wi-Fi 的人還是能點。</p>
+
+<h2 id="own">自己的電腦</h2>
+<p class="lead">需要一台一直開著、裝好 <a href="https://docs.docker.com/engine/install/">Docker</a> 的 Linux 電腦（舊電腦、迷你主機、樹莓派或雲端主機都行），和一個指到它的網域。家裡的網路要有公用 IP。</p>
+<label for="domain">你的網域（填了，下面的指令會跟著改）</label>
+<input id="domain" placeholder="ktv.example.com" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="url">
+
+<h3 id="caddy">已經有 Caddy 跑在 Docker 裡</h3>
+<ol>
+ <li>在那台電腦的終端機執行。它會沿用 Caddy 的憑證，不會改到 Caddy。
+  <div class="cmd"><pre>curl -fsSL https://raw.githubusercontent.com/Geven2442/BitChordPlus/main/songroom-relay/install.sh | bash -s -- <span class="d">ktv.example.com</span> 8443</pre></div></li>
+ <li>到路由器加一條通訊埠轉發：外部 TCP 8443 → 這台電腦的 8443。</li>
+ <li>用放歌的手機掃終端機上的 QR code，按「加到 BitChord+」。</li>
+</ol>
+
+<h3 id="zero">從零開始</h3>
+<ol>
+ <li>到路由器加兩條通訊埠轉發：外部 TCP 80 和 443 → 這台電腦的 80 和 443。</li>
+ <li>執行這行。Caddy 會自動申請和更新 HTTPS 憑證。
+  <div class="cmd"><pre>docker run -d --name caddy --restart unless-stopped --network host -v caddy_data:/data caddy:2 caddy reverse-proxy --from <span class="d">ktv.example.com</span> --to 127.0.0.1:8790</pre></div></li>
+ <li>再執行這行，裝點歌房伺服器。
+  <div class="cmd"><pre>curl -fsSL https://raw.githubusercontent.com/Geven2442/BitChordPlus/main/songroom-relay/install.sh | bash -s -- --behind-proxy https://<span class="d">ktv.example.com</span></pre></div></li>
+ <li>用放歌的手機掃終端機上的 QR code，按「加到 BitChord+」。</li>
+</ol>
+<p class="lead">用 nginx 或其他反向代理的人，看 <a href="https://github.com/Geven2442/BitChordPlus/tree/main/songroom-relay#readme">GitHub 上的詳細說明</a>。</p>
+
+<h2 id="after">架好之後</h2>
+<p>到「設定 → 點歌房」按「開點歌房」。連上伺服器後，QR code 會自動換成「任何網路」那個，給朋友掃的就是它。</p>
+<div class="box"><p><b>有兩種 QR code，別搞混：</b></p><ul><li><b>開房後的 QR code</b>：給來點歌的人掃。</li><li><b>伺服器的 QR code 或設定連結</b>：帶有金鑰，只給自己的手機，或你信得過、要借伺服器開房的朋友。</li></ul></div>
+
+<h2 id="help">遇到問題</h2>
+<details><summary>「貼上伺服器的設定連結」要貼什麼？</summary><p>伺服器架好後給你的那串，像 <code>https://你的網址/setup#一長串英文數字</code>。用 QR code 加好的人不用貼。</p></details>
+<details id="lost"><summary>換手機，或金鑰弄丟了</summary>
+ <p><b>舊手機還在：</b>舊手機按「加到另一支手機或給朋友」，用新手機掃。</p>
+ <p><b>舊手機不在了，用 Cloudflare：</b>到 Cloudflare 後台打開這個 Worker，在「設定 → 變數」新增一個名稱是 <code>RESET</code> 的變數，值填 <code>1</code>，按部署。再打開它的網址重新設定一次。下次又要重設，就把值改成別的數字。</p>
+ <p><b>舊手機不在了，用自己的電腦：</b>執行這行，再用新手機掃。</p>
+ <div class="cmd"><pre>docker exec songroom-relay /relay link</pre></div></details>
+<details><summary>不想再給某個朋友用</summary><p>大家用的是同一組金鑰，所以要換一組，再把還在用的手機重新加一次。Cloudflare 照上面的 <code>RESET</code> 做；自己的電腦執行 <code>rm ~/bitchord-songroom/key</code>，再跑一次安裝指令。</p></details>
+<details><summary>一直顯示「連線中」</summary><ul><li>用手機的行動網路打開伺服器的網址，後面加上 <code>/healthz</code>。看到 <code>{"ok":true}</code> 就是伺服器正常。</li><li>自己的電腦打不開，多半是路由器的通訊埠轉發沒設好，或家裡的網路沒有公用 IP。改用 Cloudflare 免費版就不用管這些。</li></ul></details>
+<details><summary>顯示「金鑰不對」</summary><p>伺服器換過金鑰了。在 App 按「移除這台伺服器」，再重新加一次。</p></details>
+
+<section id="en" lang="en">
+<h2>In English</h2>
+<p>A song room normally works for people on the same Wi-Fi or hotspot. With a small server of your own, friends can add songs from any network. The easiest way is Cloudflare’s free plan: press the button, deploy without changing anything, open the address it gives you on the phone that plays, press “This is my server”, then “Add to BitChord+”.</p>
+<p><a href="https://deploy.workers.cloudflare.com/?url=https://github.com/Geven2442/BitChordPlus/tree/main/songroom-relay/cloudflare">Deploy to Cloudflare</a> · <a href="https://github.com/Geven2442/BitChordPlus/tree/main/songroom-relay#readme">Run it on your own machine</a></p>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+var input=document.getElementById('domain');
+input.oninput=function(){
+ var d=input.value.trim().toLowerCase().replace(/^https?:\/\//,'').replace(/[/:].*$/,'');
+ if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))d='ktv.example.com';
+ document.querySelectorAll('.d').forEach(function(e){e.textContent=d})};
+document.querySelectorAll('.cmd').forEach(function(box){
+ var b=document.createElement('button'),t;b.type='button';b.textContent='複製';
+ b.onclick=function(){navigator.clipboard.writeText(box.querySelector('pre').textContent).then(function(){b.textContent='已複製';clearTimeout(t);t=setTimeout(function(){b.textContent='複製'},2000)},function(){b.textContent='複製失敗，請長按指令選取'})};
+ box.appendChild(b)});
+var ask=document.getElementById('askai'),back;
+ask.onclick=function(){
+ function say(text){ask.textContent=text;clearTimeout(back);back=setTimeout(function(){ask.textContent='複製給 AI'},2600)}
+ navigator.clipboard.writeText(document.getElementById('prompt').textContent).then(function(){say('已複製，貼給 AI 就好')},function(){say('複製失敗，請打開下面手動複製')})};
+// A link to one of the questions opens it.
+function open(){var e=location.hash&&document.getElementById(location.hash.slice(1));if(e&&e.tagName==='DETAILS'){e.open=true;e.scrollIntoView()}}
+window.onhashchange=open;open();
+})();
+</script>
+</body>
+</html>

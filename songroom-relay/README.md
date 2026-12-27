@@ -6,6 +6,20 @@ BitChord+ 的點歌房平常只有同一個 Wi-Fi 或熱點的人進得來。架
 
 App 沒有內建任何人的伺服器，**想用的人要自己架一台**。只有拿到金鑰的手機能在上面開房。
 
+**第一次架，看[使用說明](https://geven2442.github.io/BitChordPlus/songroom/)比較快**，幾種方法都有一步一步寫，也能按「複製給 AI」讓 AI 帶你做。這頁是詳細資料。
+
+## Cloudflare 免費版
+
+不用電腦、網域，也不用設定路由器：
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Geven2442/BitChordPlus/tree/main/songroom-relay/cloudflare)
+
+部署後打開它給的 `workers.dev` 網址，在放歌的手機上按「這是我的伺服器」，再按「加到 BitChord+」。第一個按的人就是主人。免費方案每天 10 萬次請求，大約 10 個人連續點 6 個多小時。
+
+金鑰弄丟時，在 Worker 的變數新增 `RESET`，填一個沒用過的值再部署，就能重新設定。
+
+以下是裝在自己電腦上的方法。
+
 ## 需要什麼
 
 - 一台一直開著的 Linux 電腦（舊電腦、迷你主機、樹莓派或租的雲端主機都行），裝好 [Docker](https://docs.docker.com/engine/install/)
@@ -94,4 +108,4 @@ ktv.example.com {
 
 ## English
 
-A small relay that lets friends reach a BitChord+ song room from any network. The app ships with no shared server: whoever wants this runs their own, and only phones holding its key can open rooms on it. Run `install.sh <domain> [port]` on a Docker host that already runs Caddy in Docker, or `install.sh --behind-proxy https://<domain>` behind your own HTTPS proxy, then scan the code it prints with the phone that plays.
+A small relay that lets friends reach a BitChord+ song room from any network. The app ships with no shared server: whoever wants this runs their own, and only phones holding its key can open rooms on it. The easiest way is the Deploy to Cloudflare button above (free plan). On your own machine, run `install.sh <domain> [port]` on a Docker host that already runs Caddy in Docker, or `install.sh --behind-proxy https://<domain>` behind your own HTTPS proxy, then scan the code it prints with the phone that plays.

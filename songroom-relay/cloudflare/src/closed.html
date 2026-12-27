@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>點歌房</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Segoe UI",Roboto,sans-serif;background:#0b0b0d;color:#fff;min-height:100dvh;display:grid;place-items:center;padding:24px;text-align:center}
+h1{font-size:28px;line-height:1.25;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+p{color:#ffffff99}
+</style>
+</head>
+<body><main><h1 id="h">點歌房已經關了</h1><p id="p">跟房主要一個新的連結。</p></main>
+<script>
+(function(){
+'use strict';
+var away=__AWAY__,zh=/^zh/i.test(navigator.language||'zh');
+document.getElementById('h').textContent=away?(zh?'房主的手機斷線了':'The host’s phone is offline'):(zh?'點歌房已經關了':'This room has closed');
+document.getElementById('p').textContent=away?(zh?'接回來就會自動打開，先別關掉。':'This page opens by itself when it is back.'):(zh?'跟房主要一個新的連結。':'Ask the host for a new link.');
+if(away)setTimeout(function(){location.reload()},5000);
+})();
+</script>
+</body>
+</html>

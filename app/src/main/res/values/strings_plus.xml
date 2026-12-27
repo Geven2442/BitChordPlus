@@ -160,7 +160,7 @@
     <string name="songroom_kicked">The host removed you from the room.</string>
     <string name="songroom_far">Add songs from any network</string>
     <string name="songroom_far_none">Needs a server of your own. Tap to set it up.</string>
-    <string name="songroom_far_footer">Guests can then use mobile data instead of joining the same Wi-Fi. The app comes with no shared server; whoever wants this runs their own.</string>
+    <string name="songroom_far_footer">Guests can then use mobile data instead of joining the same Wi-Fi. The app comes with no shared server; run your own, which can be free.</string>
     <string name="songroom_far_paste">Paste the server’s setup link</string>
     <string name="songroom_far_how">How to run one</string>
     <string name="songroom_far_bad">That isn’t a setup link. It starts with https:// and has a long key after the #.</string>

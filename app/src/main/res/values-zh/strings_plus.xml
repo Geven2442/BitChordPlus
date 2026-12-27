@@ -160,7 +160,7 @@
     <string name="songroom_kicked">房主把你请出去了。</string>
     <string name="songroom_far">任何网络都能点歌</string>
     <string name="songroom_far_none">要有自己的服务器，点这里设置</string>
-    <string name="songroom_far_footer">朋友不用连同一个 Wi-Fi，用移动网络也能点。App 没有内置公用的服务器，想用的人要自己架一台。</string>
+    <string name="songroom_far_footer">朋友不用连同一个 Wi-Fi，用移动网络也能点。App 没有内置公用的服务器，要自己架一台，有免费的方法。</string>
     <string name="songroom_far_paste">粘贴服务器的设置链接</string>
     <string name="songroom_far_how">怎么架</string>
     <string name="songroom_far_bad">这不是设置链接。它以 https:// 开头，# 后面有一长串密钥。</string>
