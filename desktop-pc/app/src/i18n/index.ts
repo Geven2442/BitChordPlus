@@ -55,6 +55,9 @@ function translate(original: string): string {
   return lead + brand(hit ?? core) + trail;
 }
 
+/** [text] 在畫面上顯示的中文，給需要比對畫面文字的地方用（例如搜尋設定）；沒收錄就是原文。 */
+export const localized = (text: string): string => translate(text);
+
 /** node → 我們寫進去的內容與當時的原文。React 之後若覆寫了內容，就視為新的原文。 */
 const textMemo = new WeakMap<Text, { orig: string; out: string }>();
 const attrMemo = new WeakMap<Element, Map<string, { orig: string; out: string }>>();

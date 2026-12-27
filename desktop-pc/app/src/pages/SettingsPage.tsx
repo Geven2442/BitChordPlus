@@ -3,6 +3,7 @@ import { ChevronRight, Download, Laptop, Monitor, Palette, PlayCircle, Puzzle, S
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { config } from '@/config';
 import { desktop } from '@/desktop';
+import { localized } from '@/i18n';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { useParty } from '@/party/useParty';
@@ -70,6 +71,28 @@ const COLOPHON_LINKS = [
   { label: 'Website', href: 'https://bitchord.kushagrasingh.in/' },
 ] as const;
 
+/**
+ * What each row answers to in the settings search: its title, its caption and
+ * the main options on its page. Written as the interface's English text; the
+ * Chinese shown for it matches too.
+ */
+const SEARCH_TERMS = {
+  account: ['Accounts', 'Account & Integrations', 'YouTube Music, Spotify, Discord and more', 'Scrobbling', 'YouTube Premium Audio', 'Share Listening Activity to YouTube'],
+  listenTogether: ['Listen Together', 'Listen in sync with friends'],
+  connect: ['Connect to Phone', 'Play on your phone over Wi-Fi, hotspot or USB'],
+  addons: ['Addons', 'Sources'],
+  downloads: ['Downloads', 'Offline playback', 'Download Quality', 'Download Lyrics with Songs'],
+  playback: ['Playback', 'Autoplay, crossfade, Automix, Karaoke', 'Sync Song', 'Show Stats for Nerds'],
+  bitPerfect: ['Bit-Perfect', 'Bit Perfect', 'DAC', 'WASAPI'],
+  content: ['Content Preference', 'Music-only playback', 'Prefer Music Only'],
+  appearance: ['Appearance', 'Theme and artwork', 'Full Screen Theme', 'Animated Artwork Quality', 'Lyric Sources', 'Artist Signatures'],
+  desktop: ['Desktop', 'Tray', 'System tray', 'Menu Bar'],
+  update: ['Software Update', 'Check for updates'],
+} as const;
+
+/** Case and spaces don't count: 卡拉OK finds 卡拉 OK. */
+const searchable = (text: string) => text.toLowerCase().replace(/\s+/g, '');
+
 /** Main settings page, mirroring the Android SettingsSheet layout. */
 export default function SettingsPage() {
   const party = useParty();
@@ -77,21 +100,27 @@ export default function SettingsPage() {
   const appVersion = useSoftwareUpdate()?.currentVersion ?? null;
   const [notesOpen, setNotesOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
-  const match = (title: string) => !q || title.toLowerCase().includes(q);
-  const accountMatch = match('Accounts') || match('Account & Integrations');
-  const listenTogetherMatch = match('Listen Together');
-  const addonsMatch = config.desktop && (match('Addons') || match('Sources'));
-  const desktopMatch = config.desktop && (match('Desktop') || match('Tray') || match('Menu Bar'));
+  const q = searchable(query);
+  const match = (row: keyof typeof SEARCH_TERMS) =>
+    !q || SEARCH_TERMS[row].some((term) => searchable(term).includes(q) || searchable(localized(term)).includes(q));
+  const accountMatch = match('account');
+  const listenTogetherMatch = match('listenTogether');
+  const addonsMatch = config.desktop && match('addons');
+  const desktopMatch = config.desktop && match('desktop');
+  const downloadsMatch = match('downloads');
+  const contentMatch = match('content');
+  const appearanceMatch = match('appearance');
   const playbackMatch =
-    match('Playback') || (config.desktop && (match('Bit-Perfect') || match('Bit Perfect') || match('DAC') || match('WASAPI')));
+    match('playback') || (config.desktop && match('bitPerfect'));
   const generalMatch =
     addonsMatch ||
     desktopMatch ||
     playbackMatch ||
-    ['Downloads', 'Content Preference', 'Appearance'].some((title) => match(title));
-  const connectMatch = config.desktop && match('Connect to Phone');
-  const updateMatch = !!desktop?.updates && ['Software Update', 'Check for updates', '軟體更新', '檢查更新'].some((title) => match(title));
+    downloadsMatch ||
+    contentMatch ||
+    appearanceMatch;
+  const connectMatch = config.desktop && match('connect');
+  const updateMatch = !!desktop?.updates && match('update');
   const anyMatch = accountMatch || listenTogetherMatch || connectMatch || generalMatch || updateMatch;
 
   return (
@@ -144,16 +173,16 @@ export default function SettingsPage() {
         {generalMatch && (
           <Card>
             {addonsMatch && <AddonsLinkRow />}
-            {match('Downloads') && (
+            {downloadsMatch && (
               <LinkRow to="/settings/downloads" icon={<Download size={20} />} title="Downloads" value="Offline playback" />
             )}
             {playbackMatch && (
               <LinkRow to="/settings/playback" icon={<PlayCircle size={20} />} title="Playback" value="Autoplay, crossfade, Automix, Karaoke" />
             )}
-            {match('Content Preference') && (
+            {contentMatch && (
               <LinkRow to="/settings/content" icon={<Video size={20} />} title="Content Preference" value="Music-only playback" />
             )}
-            {match('Appearance') && (
+            {appearanceMatch && (
               <LinkRow to="/settings/appearance" icon={<Palette size={20} />} title="Appearance" value="Theme and artwork" />
             )}
             {desktopMatch && (

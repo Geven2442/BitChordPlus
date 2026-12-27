@@ -22,6 +22,11 @@ vi.mock('@/shell/softwareUpdate', () => ({
   useSoftwareUpdate: () => ({ currentVersion: '1.11.0' }),
 }));
 
+vi.mock('@/config', async (original) => {
+  const real = await original<typeof import('@/config')>();
+  return { config: { ...real.config, desktop: true } };
+});
+
 vi.mock('@/addons/store', () => ({
   ensureAddonsLoaded: vi.fn().mockResolvedValue(undefined),
   useAddons: (selector: (s: { sources: unknown[]; loaded: boolean }) => unknown) =>
@@ -89,5 +94,49 @@ describe('SettingsPage colophon', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     expect(host.querySelector('footer')).toBeNull();
+  });
+});
+
+describe('Settings search', () => {
+  const rowsFor = (text: string) => {
+    act(() => {
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <SettingsPage />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+    const input = host.querySelector('input[aria-label="Search settings"]') as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    return [...host.querySelectorAll('section a')].map((a) => a.getAttribute('href')!.replace('/settings/', ''));
+  };
+
+  it.each([
+    ['外觀', ['appearance']],
+    ['主題', ['appearance']],
+    ['歌詞來源', ['appearance']],
+    ['淡入淡出', ['playback']],
+    ['卡拉OK', ['playback']],
+    ['下載', ['downloads']],
+    ['系統匣', ['desktop']],
+    ['附加元件', ['addons']],
+    ['連接手機', ['connect']],
+    ['帳號', ['account']],
+    ['appearance', ['appearance']],
+    ['Bit-Perfect', ['playback']],
+    ['bit perfect', ['playback']],
+  ])('finds %s', (text, rows) => {
+    expect(rowsFor(text)).toEqual(rows);
+  });
+
+  it('shows everything for a blank search and says so when nothing matches', () => {
+    expect(rowsFor('  ')).toHaveLength(9);
+    expect(rowsFor('沒有這個設定')).toEqual([]);
+    expect(host.textContent).toContain('No settings match “沒有這個設定”');
   });
 });
