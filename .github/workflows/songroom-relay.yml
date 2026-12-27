@@ -48,3 +48,18 @@ jobs:
           export RELAY_SOURCE="file://$PWD/songroom-relay"
           bash songroom-relay/install.sh --behind-proxy https://ktv.test.example | grep -v 'setup#'
           curl -fsS http://127.0.0.1:8790/healthz
+
+      # The README's way from nothing, with a certificate Caddy makes itself.
+      - name: Through Caddy, as the README says
+        run: |
+          docker run -d --name caddy2 --network host caddy:2 \
+            caddy reverse-proxy --internal-certs --from https://ktv.test.example:9443 --to 127.0.0.1:8790
+          at="--noproxy * --resolve ktv.test.example:9443:127.0.0.1"
+          for _ in $(seq 20); do curl -skf $at https://ktv.test.example:9443/healthz && break; sleep 1; done
+          key=$(cat ~/bitchord-songroom/key)
+          # 101 is the phone's connection getting through the proxy.
+          curl -sk --http1.1 --max-time 5 -o /dev/null -w '%{http_code}\n' $at \
+            -H "Authorization: Bearer $key" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+            -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
+            https://ktv.test.example:9443/host | tee code || true
+          grep -q 101 code

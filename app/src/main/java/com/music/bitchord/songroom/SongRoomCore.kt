@@ -220,6 +220,8 @@ object SongRoomAddress {
 /** The relay this phone's rooms go through: whose it is and the key that lets a phone open rooms on it. */
 data class SongRoomServerLink(val base: String, val key: String) {
     val name: String get() = base.removePrefix("https://")
+    /** The link itself, as the relay's installer shows it. */
+    val text: String get() = "$base/setup#$key"
 
     companion object {
         private val SHAPE = Regex("^(https://${SongRoomAddress.DOMAIN})/setup#([A-Za-z0-9_-]{24,128})$")

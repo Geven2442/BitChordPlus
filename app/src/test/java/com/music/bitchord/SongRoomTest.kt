@@ -114,7 +114,9 @@ class SongRoomTest {
     fun `a server's setup link gives its address and key, and nothing less does`() {
         val key = "0123456789abcdef0123456789abcdef"
         assertEquals(SongRoomServerLink("https://ktv.example.com:8443", key), SongRoomServerLink.parse(" https://ktv.example.com:8443/setup#$key\n"))
-        assertEquals("ktv.example.com:8443", SongRoomServerLink("https://ktv.example.com:8443", key).name)
+        val link = SongRoomServerLink("https://ktv.example.com:8443", key)
+        assertEquals("ktv.example.com:8443", link.name)
+        assertEquals(link, SongRoomServerLink.parse(link.text))
         listOf(
             null, "", "https://ktv.example.com:8443/setup", "https://ktv.example.com/setup#short", "http://ktv.example.com/setup#$key",
             "https://ktv.example.com/r/abcdefgh#$key", "https://1.2.3.4/setup#$key", "https://ktv.example.com:0/setup#$key",

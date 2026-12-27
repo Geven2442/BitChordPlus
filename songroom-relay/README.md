@@ -8,10 +8,24 @@ App 沒有內建任何人的伺服器，**想用的人要自己架一台**。只
 
 ## 需要什麼
 
-- 一台一直開著、裝了 Docker 的 Linux 電腦
-- 一個指到你家的網域，和它的 HTTPS 憑證
+- 一台一直開著的 Linux 電腦（舊電腦、迷你主機、樹莓派或租的雲端主機都行），裝好 [Docker](https://docs.docker.com/engine/install/)
+- 一個指到這台電腦的網域
+- 從外面連得進來。家裡的網路要有公用 IP，並在路由器設定通訊埠轉發
 
 ## 安裝
+
+看你的情況選一種。
+
+### 從零開始
+
+先把網域指到你的公用 IP，再到路由器把外部 TCP 80 和 443 轉到這台電腦，然後把 `ktv.example.com` 換成你的網域，跑這兩行：
+
+```bash
+docker run -d --name caddy --restart unless-stopped --network host -v caddy_data:/data caddy:2 caddy reverse-proxy --from ktv.example.com --to 127.0.0.1:8790
+curl -fsSL https://raw.githubusercontent.com/Geven2442/BitChordPlus/main/songroom-relay/install.sh | bash -s -- --behind-proxy https://ktv.example.com
+```
+
+第一行的 Caddy 負責申請和更新 HTTPS 憑證，第二行裝點歌房伺服器。80 或 443 已經有別的程式在用，就看下面兩種。
 
 ### 已經有 Caddy 跑在 Docker 裡
 
@@ -60,6 +74,21 @@ ktv.example.com {
 | 換金鑰 | `rm ~/bitchord-songroom/key` 後再跑一次安裝指令 |
 | 看紀錄 | `docker logs songroom-relay` |
 | 移除 | `docker rm -f songroom-relay`，再刪掉 `~/bitchord-songroom` |
+
+### 換手機
+
+伺服器只認金鑰，不認手機，金鑰也不會跟著備份搬過去。
+
+- **舊手機還在**：舊手機到「設定 → 點歌房 → 加到另一支手機或給朋友」，用新手機掃那個 QR code（要 1.66 以上）。
+- **舊手機不在了**：在伺服器上執行 `docker exec songroom-relay /relay link`，用新手機掃。
+
+舊手機的金鑰不會自動失效：還在手上就到「設定 → 點歌房」按「移除這台伺服器」，弄丟了就照上面換金鑰，再把還在用的手機重新加一次。
+
+### 給朋友用
+
+只是來點歌的人不用設定，掃房間的 QR code 就好。
+
+朋友想用你的伺服器開自己的房，就讓他掃「加到另一支手機或給朋友」的 QR code。所有人用的是同一組金鑰，只給信得過的人；要收回就得換金鑰，其他人也要重新加一次。
 
 最多同時開 5 間房，每間最多 40 人。
 

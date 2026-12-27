@@ -179,4 +179,7 @@
     <string name="songroom_scan_far_away">跟服务器断开了，正在重新连接，链接不会变</string>
     <string name="songroom_share_far">来“%1$s”点歌：%2$s</string>
     <string name="songroom_offline_far">现在连不上点歌房，会自动再试。</string>
+    <string name="songroom_far_other">加到另一支手机或给朋友</string>
+    <string name="songroom_far_other_subtitle">换新手机，或朋友想用这台服务器开房时用</string>
+    <string name="songroom_far_other_text">用对方的手机相机扫，再按“加到 BitChord+”。这个 QR code 带有密钥，只给信得过的人。只是来点歌的人不用扫这个。</string>
 </resources>

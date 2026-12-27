@@ -226,6 +226,22 @@ private fun FarSettings(far: SongRoom.Far?) {
     val uris = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var pasting by rememberSaveable { mutableStateOf<String?>(null) }
+    // Not saved with the page: the key in it goes nowhere it isn't being shown.
+    var sharing by remember { mutableStateOf<String?>(null) }
+    sharing?.let { link ->
+        AlertDialog(
+            onDismissRequest = { sharing = null },
+            title = { Text(stringResource(R.string.songroom_far_other)) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    QrCode(link, size = 232.dp, quietZone = 16.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Text(stringResource(R.string.songroom_far_other_text))
+                }
+            },
+            confirmButton = { TextButton(onClick = { sharing = null }) { Text(stringResource(R.string.done)) } },
+        )
+    }
     SettingsGroup(footer = stringResource(R.string.songroom_far_footer)) {
         if (far != null) {
             SettingsRow(
@@ -240,6 +256,13 @@ private fun FarSettings(far: SongRoom.Far?) {
                 },
                 trailing = { IosSwitch(checked = far.on, onCheckedChange = SongRoom::setFar) },
                 onClick = { SongRoom.setFar(!far.on) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Phone,
+                title = stringResource(R.string.songroom_far_other),
+                subtitle = stringResource(R.string.songroom_far_other_subtitle),
+                onClick = { sharing = SongRoom.serverSetupLink() },
             )
             RowDivider()
             SettingsRow(

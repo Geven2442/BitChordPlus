@@ -217,6 +217,9 @@ object SongRoom {
         _state.update { it.copy(far = link?.let { l -> Far(l.name, on = prefs.getBoolean(KEY_FAR, true)) }) }
     }
 
+    /** What another phone of the same owner scans to open its rooms on this server too. */
+    fun serverSetupLink(): String? = serverLink?.text
+
     /** A link opened from outside; nothing is used until [useServer] is called for it. */
     fun offerServer(link: SongRoomServerLink) = _state.update { it.copy(offered = link) }
 
@@ -227,7 +230,7 @@ object SongRoom {
         loadServer()
         val kept = withContext(Dispatchers.IO) {
             runCatching {
-                EncryptedPrefs.openSecure(app, SECRETS)?.edit()?.putString(KEY_SERVER, "${link.base}/setup#${link.key}")?.commit()
+                EncryptedPrefs.openSecure(app, SECRETS)?.edit()?.putString(KEY_SERVER, link.text)?.commit()
             }.getOrNull() == true
         }
         _state.update { it.copy(offered = null) }

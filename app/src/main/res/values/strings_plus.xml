@@ -179,4 +179,7 @@
     <string name="songroom_scan_far_away">The server connection dropped, reconnecting. The link stays the same.</string>
     <string name="songroom_share_far">Add songs to %1$s: %2$s</string>
     <string name="songroom_offline_far">Can’t reach the room right now. Trying again by itself.</string>
+    <string name="songroom_far_other">Add another phone or a friend’s</string>
+    <string name="songroom_far_other_subtitle">For your new phone, or a friend who wants to open rooms on this server</string>
+    <string name="songroom_far_other_text">On the other phone, scan this with the camera and press “Add to BitChord+”. It carries the server’s key: only give it to people you trust. Someone who just adds songs doesn’t need it.</string>
 </resources>

@@ -40,17 +40,27 @@ internal object EncryptedPrefs {
      * Encrypted-only store for secrets that must never have a plaintext
      * fallback. Returns null when the Keystore/keyset cannot initialize or
      * read; callers must fail closed rather than write a plaintext copy.
+     *
+     * BitChord+ fork: a store that came over from another phone is recreated
+     * here as in [open]. Left alone it would refuse every later write too.
      */
-    fun openSecure(context: Context, name: String): SharedPreferences? =
-        runCatching { create(context.applicationContext, name) }.getOrNull()
+    fun openSecure(context: Context, name: String): SharedPreferences? {
+        val app = context.applicationContext
+        return try {
+            create(app, name)
+        } catch (e: Throwable) {
+            if (!isStale(app, name, e)) return null
+            Log.w(TAG, "$name's keyset no longer matches this device's Keystore (${describe(e)}); recreating it")
+            app.deleteSharedPreferences(name)
+            runCatching { create(app, name) }.getOrNull()
+        }
+    }
 
     private fun resolve(context: Context, name: String, plainName: String): SharedPreferences {
         val encrypted = try {
             create(context, name)
         } catch (e: Throwable) {
-            val staleKeyset = isUnverifiable(e) &&
-                context.getSharedPreferences(name, Context.MODE_PRIVATE).contains(KEYSET_ENTRY)
-            if (!staleKeyset) {
+            if (!isStale(context, name, e)) {
                 Log.w(TAG, "EncryptedSharedPreferences unavailable for $name, falling back: ${describe(e)}")
                 return context.getSharedPreferences(plainName, Context.MODE_PRIVATE)
             }
@@ -112,6 +122,9 @@ internal object EncryptedPrefs {
         context.deleteSharedPreferences(plainName)
         Log.d(TAG, "moved ${entries.size} entries from $plainName into $name")
     }
+
+    private fun isStale(context: Context, name: String, e: Throwable): Boolean =
+        isUnverifiable(e) && context.getSharedPreferences(name, Context.MODE_PRIVATE).contains(KEYSET_ENTRY)
 
     /**
      * Whether [e] says the stored keyset failed verification, which no retry
