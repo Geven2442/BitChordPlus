@@ -43,6 +43,7 @@ type FromPage = (event: { sender: Electron.WebContents; senderFrame?: Electron.W
 const FIRST_CHECK_DELAY_MS = 10_000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PROGRESS_INTERVAL_MS = 150;
+const CHECK_TIMEOUT_MS = 20_000;
 
 const installKind: InstallKind =
   process.platform === 'win32' ? 'nsis' : process.platform === 'darwin' ? 'dmg' : process.env.APPIMAGE ? 'appimage' : 'deb';
@@ -51,7 +52,7 @@ let available: AvailableUpdate | null = null;
 let download: UpdateDownload = { state: 'idle' };
 let readyFile: string | null = null;
 let abort: AbortController | null = null;
-let checking: Promise<void> | null = null;
+let checking: Promise<boolean> | null = null;
 let push: (snapshot: UpdateSnapshot) => void = () => {};
 
 const updatesDir = () => join(app.getPath('userData'), 'updates');
@@ -101,26 +102,28 @@ function setDownload(next: UpdateDownload): void {
   push(snapshot());
 }
 
-/** Asks GitHub for the latest release; a failed check changes nothing and the next one tries again. */
-export function checkForUpdate(): Promise<void> {
+/** Asks GitHub for the latest release; a failed check changes nothing and the next one tries again. Resolves to whether GitHub answered. */
+export function checkForUpdate(): Promise<boolean> {
   checking ??= (async () => {
     try {
       const response = await net.fetch(LATEST_RELEASE_API, {
         headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
         cache: 'no-store',
+        signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
       });
-      // 404: the repository has no release yet.
-      if (!response.ok) return;
+      if (!response.ok) return false;
       const next = readRelease(pickDesktopRelease(await response.json()), app.getVersion(), installKind, process.arch);
-      if (next?.version === available?.version && next?.asset?.url === available?.asset?.url) return;
+      if (next?.version === available?.version && next?.asset?.url === available?.asset?.url) return true;
       // A newer release than the one being downloaded, or none at all any more.
       if (download.state !== 'idle') cancelDownload();
       readyFile = null;
       available = next;
       download = { state: 'idle' };
       push(snapshot());
+      return true;
     } catch {
       // Offline or rate-limited: try again at the next check.
+      return false;
     } finally {
       checking = null;
     }
@@ -245,8 +248,8 @@ export function serveUpdates(window: () => BrowserWindow | null, fromPage: FromP
   ipcMain.handle('bitchord-update:snapshot', (event) => (fromPage(event) ? snapshot() : null));
   ipcMain.handle('bitchord-update:check', async (event) => {
     if (!fromPage(event)) return null;
-    await checkForUpdate();
-    return snapshot();
+    // Null tells Settings the check failed, rather than that nothing is newer.
+    return (await checkForUpdate()) ? snapshot() : null;
   });
   ipcMain.handle('bitchord-update:download', (event) => {
     if (fromPage(event)) void startDownload();

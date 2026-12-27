@@ -283,6 +283,7 @@ interface DesktopApi {
   /** Software updates from the app's GitHub releases (desktop/src/updates.ts). */
   updates?: {
     snapshot(): Promise<UpdateSnapshot | null>;
+    /** Asks GitHub now; null when it couldn't be asked. */
     check(): Promise<UpdateSnapshot | null>;
     download(): Promise<void>;
     cancel(): Promise<void>;

@@ -48,6 +48,21 @@ export const useUpdateDialog = create<UpdateDialogState>()(() => ({ open: false,
 export const openUpdateDialog = () => useUpdateDialog.setState({ open: true });
 export const closeUpdateDialog = () => useUpdateDialog.setState({ open: false });
 
+/**
+ * Checks for a newer release now (Settings › Software Update) and opens the
+ * popup when there is one, even if it was put off before.
+ */
+export async function checkForUpdates(): Promise<'available' | 'latest' | 'failed'> {
+  start();
+  // Null: GitHub couldn't be asked, which is not the same as being up to date.
+  const snapshot = await desktop?.updates?.check().catch(() => null);
+  if (!snapshot) return 'failed';
+  set(snapshot);
+  if (!snapshot.available) return 'latest';
+  useUpdateDialog.setState({ open: true, promptedVersion: snapshot.available.version });
+  return 'available';
+}
+
 /** For tests: forget everything this session learned. */
 export function resetSoftwareUpdateForTests(snapshot: UpdateSnapshot | null = null): void {
   started = false;

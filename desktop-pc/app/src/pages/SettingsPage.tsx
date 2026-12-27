@@ -8,6 +8,7 @@ import { PrefetchLink } from '@/components/PrefetchLink';
 import { useParty } from '@/party/useParty';
 import { useConnect } from '@/connect/session';
 import { useSoftwareUpdate } from '@/shell/softwareUpdate';
+import { SoftwareUpdateRow } from '@/shell/SoftwareUpdateRow';
 import { VersionNotesDialog } from '@/shell/VersionNotesDialog';
 import { settingsUi } from './settingsStyles';
 
@@ -90,7 +91,8 @@ export default function SettingsPage() {
     playbackMatch ||
     ['Downloads', 'Content Preference', 'Appearance'].some((title) => match(title));
   const connectMatch = config.desktop && match('Connect to Phone');
-  const anyMatch = accountMatch || listenTogetherMatch || connectMatch || generalMatch;
+  const updateMatch = !!desktop?.updates && ['Software Update', 'Check for updates', '軟體更新', '檢查更新'].some((title) => match(title));
+  const anyMatch = accountMatch || listenTogetherMatch || connectMatch || generalMatch || updateMatch;
 
   return (
     <div className={settingsUi.centered}>
@@ -157,6 +159,12 @@ export default function SettingsPage() {
             {desktopMatch && (
               <LinkRow to="/settings/desktop" icon={<Monitor size={20} />} title="Desktop" value={DESKTOP_DETAIL} />
             )}
+          </Card>
+        )}
+
+        {updateMatch && (
+          <Card>
+            <SoftwareUpdateRow />
           </Card>
         )}
 

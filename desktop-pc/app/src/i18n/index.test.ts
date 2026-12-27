@@ -35,4 +35,20 @@ describe('繁體中文介面', () => {
     expect(v.textContent).toContain('BitChord+');
     expect(document.getElementById('s')!.getAttribute('placeholder')).toBe('在播放清單中尋找');
   });
+
+  it('翻譯更新視窗', async () => {
+    const lines = {
+      'BitChord 1.12.4 is available to download. You have 1.12.3.': 'BitChord+ 1.12.4 可以下載了，你目前是 1.12.3。',
+      'Downloading BitChord 1.12.4…': '正在下載 BitChord+ 1.12.4…',
+      'Couldn’t download BitChord 1.12.4.': '無法下載 BitChord+ 1.12.4。',
+      'BitChord 1.12.4 is ready to install. BitChord will close, update and open again.':
+        'BitChord+ 1.12.4 已可安裝。BitChord+ 會關閉、更新後再重新開啟。',
+      'BitChord 1.12.4 is ready to install. Your package installer will open to finish the update.':
+        'BitChord+ 1.12.4 已可安裝。會開啟你的套件安裝程式來完成更新。',
+    };
+    document.body.innerHTML = Object.keys(lines).map((line) => `<p>${line}</p>`).join('');
+    startLocalization();
+    await tick();
+    expect([...document.querySelectorAll('p')].map((p) => p.textContent)).toEqual(Object.values(lines));
+  });
 });
