@@ -479,6 +479,7 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         com.music.bitchord.auth.TvLoginLink.consume(this, intent)
+        com.music.bitchord.songroom.SongRoomClient.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         setContent {
@@ -588,6 +589,7 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         com.music.bitchord.auth.TvLoginLink.consume(this, intent)
+        com.music.bitchord.songroom.SongRoomClient.consume(intent)
         MusicLink.consume(intent)
     }
 }
@@ -1009,6 +1011,11 @@ private fun BitChordApp(
     val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
+
+    com.music.bitchord.ui.screens.SongRoomOpener {
+        dismissPlayer()
+        navigator.pushAll(AppRoute.Settings, AppRoute.SongRoom)
+    }
 
     // An invite is navigation and an action: reveal the Jam settings page now,
     // then let that page join once an account is available. Keeping the code
@@ -3406,6 +3413,8 @@ private fun BitChordApp(
                             WearOsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.Connect) {
                             com.music.bitchord.ui.screens.ConnectScreen(contentPadding = listPadding)
+                        } else if (pageRoute == AppRoute.SongRoom) {
+                            com.music.bitchord.ui.screens.SongRoomScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.DriveBackup) {
                             DriveBackupScreen(
                                 contentPadding = listPadding,
@@ -4215,6 +4224,7 @@ private fun BitChordApp(
                         AppRoute.ListenTogether -> stringResource(R.string.listen_together)
                         AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
                         AppRoute.Connect -> stringResource(R.string.connect_to_pc)
+                        AppRoute.SongRoom -> stringResource(R.string.songroom)
                         AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
                         AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
@@ -4914,6 +4924,7 @@ private fun BitChordApp(
             SongActionsMenu(
                 song = song,
                 fromQueue = fromQueue,
+                onDismiss = { songActions = null },
                 signedIn = signedIn,
                 likeStatus = likeStatusOf(song),
                 onPlayNext = { playNext(song); songActions = null },

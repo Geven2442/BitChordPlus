@@ -194,6 +194,8 @@ fun SongActionsMenu(
     resolvingLinks: Boolean = false,
     /** Queue rows already belong to the queue, so hide its insertion actions. */
     fromQueue: Boolean = false,
+    /** Closes the menu, for the rows it answers itself. */
+    onDismiss: () -> Unit = {},
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
@@ -356,6 +358,7 @@ fun SongActionsMenu(
                 onClick = onAddToQueue,
             )
         }
+        SongRoomRow(song, palette, fromPlayer = showSleepTimer, onDismiss = onDismiss)
         DownloadRow(song, palette, isOffline, onDownload)
         onRemoveFromCache?.let {
             ActionRow(
@@ -449,6 +452,40 @@ fun SongActionsMenu(
         }
     }
 }
+
+/**
+ * BitChord+ fork: a guest in a 點歌房 can send any song there from its menu; the
+ * player's own menu is also the way to open a room.
+ */
+@Composable
+private fun SongRoomRow(song: Song, palette: ArtworkPalette, fromPlayer: Boolean, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val guest by com.music.bitchord.songroom.SongRoomClient.state.collectAsStateWithLifecycle()
+    when {
+        guest.joined -> ActionRow(
+            icon = SfIcons.MusicMicrophone,
+            label = stringResource(R.string.songroom_send),
+            accent = palette.accent,
+            description = guest.view?.room,
+        ) {
+            onDismiss()
+            // Outlives the menu, which is gone before the host answers.
+            sendScope.launch { com.music.bitchord.ui.screens.sendToSongRoom(context.applicationContext, song) }
+        }
+        fromPlayer -> ActionRow(
+            icon = SfIcons.MusicMicrophone,
+            label = stringResource(R.string.songroom),
+            accent = palette.accent,
+        ) {
+            onDismiss()
+            com.music.bitchord.songroom.SongRoomClient.requestOpen()
+        }
+    }
+}
+
+private val sendScope = kotlinx.coroutines.CoroutineScope(
+    kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main,
+)
 
 /**
  * Row density and layout, set by whichever surface the rows are drawn on: the

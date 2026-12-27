@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0d">
+<title>連播測試</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0b0b0d;color:#fff;font:17px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:600px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 20px 60px}
+h1{font-size:32px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
+p{color:#ffffffa6;margin-top:8px}
+ol{margin:18px 0 24px;padding-left:1.4em}li{margin:6px 0}
+.card{background:#ffffff14;border-radius:20px;padding:18px 20px;margin-top:16px}
+.card b{display:block;font-size:20px;line-height:1.35}
+button{width:100%;height:56px;border:0;border-radius:28px;background:#fff;color:#000;font-family:inherit;font-size:18px;font-weight:700;cursor:pointer}
+button.b{background:#ffffff1f;color:#fff;margin-top:10px;height:48px;font-size:16px}
+.ok b{color:#5fe08a}.bad b{color:#ff7a7a}.warn b{color:#ffd166}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}td{padding:7px 0;border-top:1px solid #ffffff1a;vertical-align:top}td:last-child{text-align:right}
+[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<h1>連播測試</h1>
+<p>確認加到主畫面的網頁，鎖定螢幕後會不會自己換下一首。這頁只有幾段測試音樂，不需要登入，紀錄也只存在這台裝置。</p>
+<div class="card warn" id="tip" hidden><b>還沒從主畫面打開</b><p>在 Safari 按「分享」→「加入主畫面」，開著「以網頁 App 開啟」，再從主畫面的圖示進來。直接在 Safari 測出來的結果不算數。</p></div>
+<ol><li>按「開始測試」，聽到音樂</li><li>鎖定螢幕，放著 <strong>3 分鐘</strong></li><li>解鎖回到這裡，看下面的結果</li></ol>
+<button id="go">開始測試</button>
+<button class="b" id="copy" hidden>複製結果</button>
+<div class="card" id="now" hidden><b></b><p></p></div>
+<div class="card" id="result" hidden><b></b><p></p><table></table></div>
+</main>
+<audio id="a" preload="auto" playsinline></audio>
+<script>
+(function(){
+var N=6,a=document.getElementById('a'),$=function(i){return document.getElementById(i)};
+var app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+$('tip').hidden=app;
+var log=[],at=0,running=false,endedAt=0,hid=0;
+function save(){try{localStorage.setItem('run',JSON.stringify({log:log,app:app,at:at,running:running}))}catch(e){}}
+function clock(t){return new Date(t).toLocaleTimeString('zh-TW',{hour12:false})}
+function meta(){if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:'測試音樂 '+at,artist:'BitChord+ 連播測試',artwork:[{src:new URL('icon.png',location.href).href,sizes:'512x512',type:'image/png'}]});
+ try{navigator.mediaSession.setActionHandler('nexttrack',function(){next('手動')});navigator.mediaSession.setActionHandler('play',function(){a.play()});navigator.mediaSession.setActionHandler('pause',function(){a.pause()})}catch(e){}}
+// 換歌有兩種：直接換檔案，或像真的程式一樣，先上網問到網址再換。
+function start(way){var row={n:at,way:way,hidden:document.hidden,from:endedAt||Date.now(),ok:null};log.push(row);save();
+ a.src=at+'.m4a';meta();
+ return a.play().then(function(){row.ok=true;row.took=Date.now()-row.from;save();show()}).catch(function(e){row.ok=false;row.err=e.name;save();show()})}
+function next(why){if(at>=N){running=false;save();show();return}
+ at++;endedAt=Date.now();
+ if(why==='手動')return start('手動');
+ if(at%2)return start('直接換');
+ var row={n:at,way:'先問網址',hidden:document.hidden,from:endedAt,ok:null};log.push(row);save();
+ fetch('manifest.webmanifest?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(){return new Promise(function(r){setTimeout(r,800)})}).then(function(){a.src=at+'.m4a';meta();return a.play()}).then(function(){row.ok=true;row.took=Date.now()-row.from;save();show()}).catch(function(e){row.ok=false;row.err=e.name;save();show()})}
+a.addEventListener('ended',function(){next('自動')});
+document.addEventListener('visibilitychange',function(){if(document.hidden)hid=Date.now();show();save()});
+$('go').onclick=function(){log=[];at=1;endedAt=0;running=true;start('開始');show()};
+function verdict(){var auto=log.filter(function(r){return r.way!=='開始'&&r.way!=='手動'}),back=auto.filter(function(r){return r.hidden}),good=back.filter(function(r){return r.ok&&r.took<6000}),late=back.filter(function(r){return r.ok&&r.took>=6000}),bad=back.filter(function(r){return !r.ok});
+ var stuck=running&&a.paused&&!a.ended&&log.length;
+ if(!back.length)return['warn','還沒測到鎖定時換歌','開始後把螢幕鎖起來，放 3 分鐘再回來。'];
+ if(!bad.length&&!late.length&&!stuck&&good.length>=3)return['ok','可以連播，鎖定時自動換了 '+good.length+' 首','兩種換歌方式都有動，網頁版值得做。'];
+ if(!bad.length&&!late.length&&!stuck)return['warn','目前正常，但只換了 '+good.length+' 首','再鎖久一點，至少要換 3 首才算數。'];
+ return['bad','鎖定時沒有好好換歌','成功 '+good.length+' 首，延遲 '+late.length+' 首，失敗 '+(bad.length+(stuck?1:0))+' 首。'];}
+function show(){
+ $('now').hidden=!running;$('now').querySelector('b').textContent='第 '+at+' 段 / 共 '+N+' 段';$('now').querySelector('p').textContent='每段 25 秒，開頭「叮」幾聲就是第幾段。';
+ $('go').textContent=log.length?'重新測試':'開始測試';if(!log.length)return;
+ var v=verdict(),r=$('result');r.hidden=false;$('copy').hidden=false;r.className='card '+v[0];r.querySelector('b').textContent=v[1];r.querySelector('p').textContent=v[2];
+ var t=r.querySelector('table');t.textContent='';log.forEach(function(x){var tr=t.insertRow();tr.insertCell().textContent='第 '+x.n+' 段 · '+x.way+(x.hidden?' · 鎖定／背景':'');tr.insertCell().textContent=clock(x.from)+' '+(x.ok?(x.way==='開始'?'✓':'✓ '+(x.took/1000).toFixed(1)+' 秒'):x.ok===false?'✗ '+x.err:'…')})}
+$('copy').onclick=function(){var v=verdict();var s=[v[1]+'｜'+v[2],'主畫面開啟：'+(app?'是':'否'),navigator.userAgent].concat(log.map(function(x){return x.n+' '+x.way+' '+(x.hidden?'背景':'前景')+' '+clock(x.from)+' '+(x.ok?x.took+'ms':(x.err||'沒完成'))})).join('\n');
+ (navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(function(){$('copy').textContent='已複製'}).catch(function(){prompt('複製這段',s)});setTimeout(function(){$('copy').textContent='複製結果'},2000)};
+try{var o=JSON.parse(localStorage.getItem('run'));if(o&&o.log&&o.log.length){log=o.log;at=o.at;app=app||false;show()}}catch(e){}
+})();
+</script>
+</body></html>

@@ -79,6 +79,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // phone while the process is up. Keys are read lazily off disk here;
         // the server itself starts on IO.
         com.music.bitchord.connect.LanConnect.init(this)
+        // BitChord+ fork: 點歌房 only remembers its settings here; nothing listens until a room is opened.
+        com.music.bitchord.songroom.SongRoom.init(this)
+        com.music.bitchord.songroom.SongRoomClient.init(this)
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.
         if (BuildConfig.DEBUG) {

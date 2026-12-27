@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0d">
+<title>點歌房</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0b0b0d;--card:#ffffff12;--card2:#ffffff1f;--line:#ffffff17;--text:#fff;--dim:#ffffff99;--faint:#ffffff8c;--red:#ff5a5f}
+html{background:var(--bg)}
+body{font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC","Segoe UI",Roboto,sans-serif;color:var(--text);min-height:100dvh;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit;border:0;background:none;border-radius:0;outline:0}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+#glow{position:fixed;inset:-20% -20% auto;height:75vh;z-index:-1;background-size:cover;background-position:center;filter:blur(70px) saturate(1.5);opacity:0;transition:opacity .8s;-webkit-mask-image:linear-gradient(#000 20%,transparent);mask-image:linear-gradient(#000 20%,transparent)}
+#glow.on{opacity:.5}
+main{max-width:560px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 18px calc(40px + env(safe-area-inset-bottom))}
+/* Coming in */
+#door{min-height:calc(100dvh - 60px);display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+#door .mic{width:76px;height:76px;margin:0 auto 10px;border-radius:22px;background:#fff;color:#000;display:grid;place-items:center}
+#door h1{font-size:30px;line-height:1.2;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
+#door p{color:var(--dim);margin-bottom:12px}
+.field{width:100%;height:54px;padding:0 18px;border-radius:16px;background:var(--card2);text-align:center;font-size:18px}
+.field::placeholder,#q::placeholder{color:var(--faint)}
+.big{width:100%;height:54px;border-radius:27px;background:#fff;color:#000;font-weight:700;font-size:17px}
+.big:disabled{opacity:.4}
+.ghost{width:100%;height:48px;border-radius:24px;background:var(--card);font-weight:600;font-size:15px;text-decoration:none;color:inherit;display:grid;place-items:center}
+/* In the room */
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+header h1{font-size:22px;font-weight:800;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header span{color:var(--dim);font-size:14px;white-space:nowrap}
+#now{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+#now .art{width:84px;height:84px;border-radius:12px;box-shadow:0 10px 30px #0008}
+#now small,.sec{font-size:13px;font-weight:600;color:var(--dim)}
+#now b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:19px;line-height:1.25;margin-top:2px}
+.art{flex:none;background:var(--card2) center/cover no-repeat}
+.sub{color:var(--dim);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mid{min-width:0;flex:1}
+#bar{position:sticky;top:0;z-index:2;margin:0 -18px 6px;padding:8px 18px;background:linear-gradient(#0b0b0df2 75%,transparent)}
+#box{display:flex;align-items:center;gap:10px;height:48px;padding:0 6px 0 14px;border-radius:24px;background:#2a2a2e}
+#q{flex:1;min-width:0;height:100%;font-size:17px;outline:0!important}
+#box:focus-within{box-shadow:0 0 0 2px #ffffff80}
+#q::-webkit-search-cancel-button{display:none}
+.round{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+#kind{display:flex;gap:4px;margin-top:8px;padding:3px;border-radius:12px;background:var(--card)}
+#kind button{flex:1;height:36px;border-radius:9px;font-size:14px;font-weight:600;color:var(--dim)}
+#kind button[aria-pressed=true]{background:#ffffff2e;color:#fff}
+.sec{padding:14px 0 4px}
+ul{list-style:none;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+li:last-child{border:0}
+li .art{width:52px;height:52px;border-radius:8px}
+li.wide .art{width:78px;height:44px}
+li .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n{flex:none;width:20px;text-align:center;color:var(--faint);font-variant-numeric:tabular-nums;font-size:14px}
+.who{display:inline-block;max-width:100%;color:#fff;font-weight:600}
+.add{background:var(--card2)}
+.add.done{background:#fff;color:#000}
+.add:disabled{opacity:.5}
+.add.done:disabled{opacity:1}
+.empty{padding:34px 10px;text-align:center;color:var(--dim)}
+.empty b{display:block;color:#fff;font-size:17px;margin-bottom:4px}
+.wait{height:52px;border-radius:12px;background:var(--card);margin:10px 0;animation:p 1.2s infinite alternate}
+@keyframes p{to{opacity:.4}}
+#off{margin-bottom:12px;padding:10px 14px;border-radius:14px;background:#ff5a5f2b;font-size:14px}
+#say{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:5;max-width:524px;margin:0 auto;padding:13px 16px;border-radius:18px;background:#f4f4f6;color:#111;font-weight:600;display:flex;align-items:center;gap:12px;box-shadow:0 12px 40px #000a;transition:transform .25s,opacity .25s,visibility .25s;transform:translateY(20px);opacity:0;visibility:hidden}
+#say.on{transform:none;opacity:1;visibility:visible}
+#say span{flex:1;min-width:0;overflow-wrap:anywhere}
+#say button{flex:none;min-height:36px;padding:0 14px;border-radius:18px;background:#111;color:#fff;font-size:14px;font-weight:700}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="glow"></div>
+<main>
+  <section id="door">
+    <div class="mic"><svg width="38" height="38" viewBox="0 0 24 24"><path d="m11 7.6-7.4 9.5a1 1 0 0 0 .1 1.3l1.9 1.9a1 1 0 0 0 1.3.1L16.4 13"/><circle cx="15" cy="9" r="6"/><path d="m11 5 8 8"/></svg></div>
+    <h1 id="title"></h1>
+    <p id="hint"></p>
+    <form id="enter">
+      <input class="field" id="name" maxlength="16" autocomplete="nickname" enterkeyhint="go">
+      <div style="height:12px"></div>
+      <button class="big" id="go"></button>
+    </form>
+    <a class="ghost" id="app" hidden></a>
+  </section>
+  <section id="room" hidden>
+    <div id="off" role="status" hidden></div>
+    <header><h1 id="rname"></h1><span id="me"></span></header>
+    <div id="now"><div class="art"></div><div class="mid"><small></small><b></b><div class="sub"></div></div></div>
+    <div id="bar">
+      <form id="box" role="search">
+        <svg width="20" height="20" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="q" type="search" autocomplete="off" enterkeyhint="search">
+        <button class="round" id="clear" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </form>
+      <div id="kind" hidden><button type="button" id="k0" aria-pressed="true"></button><button type="button" id="k1" aria-pressed="false"></button></div>
+    </div>
+    <div id="found" hidden></div>
+    <div id="line"><div class="sec" id="lt"></div><ul id="rows"></ul><div class="empty" id="none"></div></div>
+  </section>
+</main>
+<div id="say" role="status"><span></span><button hidden></button></div>
+<script>
+(function(){
+'use strict';
+var ZH=/^zh/i.test(navigator.language||'zh');
+var T=ZH?{
+ door:'點歌房',hint:'取個名字，大家才知道歌是誰點的',name:'你的名字',go:'進去點歌',app:'用 BitChord+ 開啟',me:'你是 ',
+ now:'正在播放',paused:'暫停中',by:' 點的',idle:'還沒有歌在播',idle2:'點第一首吧',q:'搜尋歌名或歌手',songs:'歌曲',videos:'影片',next:'接下來',fair:' · 大家輪流',
+ none:'還沒有人點歌',none2:'在上面搜尋，把歌丟進來',nothing:'找不到，換個關鍵字試試',added:'點好了，前面還有 {n} 首',first:'點好了，下一首就是你的',
+ dup:'「{t}」已經在排隊了（{b} 點的）',again:'還是要點',full:'排太多首了，先聽幾首再點',busy:'房主現在不能收歌，等一下再試',search:'搜尋失敗，再試一次',slow:'按太快了，等一下',
+ off:'連不到房主的手機，確認你還在同一個 Wi-Fi 或熱點',gone:'點歌房已經關了',kicked:'房主把你請出去了',badname:'這個名字不能用',removed:'拿掉了',late:'這首已經開始播了，拿不掉',take:'拿掉這首',add:'點這首',clear:'清除',you:'你'
+}:{
+ door:'Song room',hint:'Pick a name so people know who asked for what',name:'Your name',go:'Start adding songs',app:'Open in BitChord+',me:'You are ',
+ now:'Now playing',paused:'Paused',by:'',idle:'Nothing is playing yet',idle2:'Add the first song',q:'Search songs or artists',songs:'Songs',videos:'Videos',next:'Up next',fair:' · taking turns',
+ none:'No requests yet',none2:'Search above and drop a song in',nothing:'Nothing found, try other words',added:'Added, {n} songs ahead of it',first:'Added, yours is next',
+ dup:'“{t}” is already waiting (asked for by {b})',again:'Add anyway',full:'Too many waiting, let a few play first',busy:'The host can’t take songs right now',search:'Search failed, try again',slow:'Slow down a little',
+ off:'Can’t reach the host’s phone. Are you still on the same Wi-Fi or hotspot?',gone:'This room has closed',kicked:'The host removed you',badname:'That name can’t be used',removed:'Removed',late:'That one already started',take:'Remove this song',add:'Add this song',clear:'Clear',you:'you'
+};
+if(!ZH)document.documentElement.lang='en';
+var $=function(id){return document.getElementById(id)};
+var base=location.pathname.replace(/\/$/,''),KEY='room:'+base,token=null,view=null,videos=false,asking=0,ended=false,busy={},found=[],shown='';
+function mem(k,v){try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}}
+function put(tpl,o){return tpl.replace(/\{(\w)\}/g,function(_,k){return o[k]})}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function icon(d){var s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('width',20);s.setAttribute('height',20);s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');var p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);s.appendChild(p);return s}
+function paint(e,url,size){url=(url||'').replace(/=w\d+-h\d+/,'=w'+size+'-h'+size);var v=url?'url("'+url.replace(/["\\\n]/g,'')+'")':'';if(e.dataset.a!==v){e.dataset.a=v;e.style.backgroundImage=v}}
+document.title=T.door;$('hint').textContent=T.hint;$('title').textContent=T.door;$('name').placeholder=T.name;$('name').setAttribute('aria-label',T.name);$('go').textContent=T.go;
+$('q').placeholder=T.q;$('q').setAttribute('aria-label',T.q);$('clear').setAttribute('aria-label',T.clear);$('k0').textContent=T.songs;$('k1').textContent=T.videos;
+if(/Android/i.test(navigator.userAgent)){$('app').hidden=false;$('app').textContent=T.app;
+ $('app').href='intent://songroom?u='+encodeURIComponent(location.origin+base)+'#Intent;scheme=bitchord;package=__APP_ID__;S.browser_fallback_url='+encodeURIComponent('https://github.com/Geven2442/BitChordPlus/releases/latest')+';end'}
+
+var hush;
+function say(text,act,run){var s=$('say'),b=s.querySelector('button');s.querySelector('span').textContent=text;b.hidden=!act;b.textContent=act||'';b.onclick=function(){s.className='';run&&run()};s.className='on';clearTimeout(hush);hush=setTimeout(function(){s.className=''},act?7000:2600)}
+
+function call(path,body){
+ var o={headers:{},cache:'no-store'};if(token)o.headers['X-Room-Token']=token;
+ if(body){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+ var stop=window.AbortController?new AbortController():null,t=stop&&setTimeout(function(){stop.abort()},15000);if(stop)o.signal=stop.signal;
+ return fetch(base+path,o).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error);e.code=j.error;throw e}return j})}).finally(function(){clearTimeout(t)})
+}
+function over(text){ended=true;$('room').hidden=true;$('door').hidden=false;$('title').textContent=text;$('hint').textContent='';$('enter').hidden=true;$('app').hidden=true;$('glow').className=''}
+function wrong(e){if(e.code==='gone')return over(T.gone);if(e.code==='kicked')return over(T.kicked);if(e.code==='join'){token=null;mem(KEY,null);$('room').hidden=true;$('door').hidden=false;return}
+ if(!e.code){off(true);return}say(e.code==='slow'?T.slow:e.code==='search'?T.search:e.code==='late'?T.late:T.busy)}
+function off(on){$('off').hidden=!on;$('off').textContent=T.off}
+
+$('name').value=mem('name')||'';
+$('enter').onsubmit=function(ev){ev.preventDefault();var n=$('name').value.trim();if(!n){$('name').focus();return}
+ $('go').disabled=true;call('/join',{name:n}).then(function(a){token=a.token;mem(KEY,token);mem('name',n);enter()}).catch(function(e){e.code==='name'||e.code==='bad'?say(T.badname):e.code?wrong(e):say(T.off)}).finally(function(){$('go').disabled=false})};
+function enter(){$('door').hidden=true;$('room').hidden=false;window.scrollTo(0,0);tick()}
+
+var timer;
+function tick(){clearTimeout(timer);if(!token||ended)return;
+ call('/state').then(function(v){off(false);view=v;draw()}).catch(function(e){if(e.code)wrong(e);else off(true)}).finally(function(){if(!document.hidden&&token&&!ended)timer=setTimeout(tick,2500)})}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)tick()});
+
+function draw(){
+ var now=view.now,n=$('now');document.title=view.room;$('rname').textContent=view.room;$('me').textContent=T.me+view.you;
+ paint(n.querySelector('.art'),now&&now.song.art,226);
+ n.querySelector('small').textContent=now?(now.playing?T.now:T.paused)+(now.by?' · '+now.by+T.by:''):T.idle;
+ n.querySelector('b').textContent=now?now.song.title:T.idle2;n.querySelector('.sub').textContent=now?now.song.artist:'';
+ paint($('glow'),now&&now.song.art,226);$('glow').className=now&&now.song.art?'on':'';
+ $('lt').textContent=T.next+(view.fair?T.fair:'');$('lt').hidden=!view.queue.length;$('none').hidden=!!view.queue.length;
+ $('none').textContent='';$('none').appendChild(el('b','',T.none));$('none').appendChild(document.createTextNode(T.none2));
+ var key=JSON.stringify(view.queue);if(key===shown)return;shown=key;
+ var ul=$('rows');ul.textContent='';
+ view.queue.forEach(function(r,i){var li=line(r.song);li.insertBefore(el('span','n',i+1),li.firstChild);
+  var sub=li.querySelector('.sub');sub.textContent='';sub.appendChild(el('span','who',r.mine?T.you:r.by));sub.appendChild(document.createTextNode(T.by+' · '+r.song.artist));
+  if(r.mine){var b=el('button','round');b.setAttribute('aria-label',T.take);b.appendChild(icon('M18 6 6 18M6 6l12 12'));b.onclick=function(){b.disabled=true;call('/remove',{rid:r.rid}).then(function(){say(T.removed);tick()}).catch(function(e){wrong(e);tick()})};li.appendChild(b)}
+  ul.appendChild(li)})}
+function line(s){var li=el('li',s.video?'wide':''),a=el('div','art'),m=el('div','mid');paint(a,s.art,120);m.appendChild(el('div','name',s.title));m.appendChild(el('div','sub',[s.artist,s.dur].filter(Boolean).join(' · ')));li.appendChild(a);li.appendChild(m);return li}
+
+var CHECK='m5 12 5 5L20 7',PLUS='M12 5v14M5 12h14';
+function add(song,b,force){if(busy[song.id])return;busy[song.id]=1;b.disabled=true;
+ call('/add',{song:song,force:!!force}).then(function(a){
+  if(a.status==='ok'){b.className='round add done';b.textContent='';b.appendChild(icon(CHECK));say(a.ahead?put(T.added,{n:a.ahead}):T.first);
+   setTimeout(function(){b.className='round add';b.textContent='';b.appendChild(icon(PLUS));b.disabled=false},2500);tick()}
+  else{b.disabled=false;a.status==='dup'?say(put(T.dup,{t:song.title,b:a.by}),T.again,function(){add(song,b,true)}):say(a.status==='full'?T.full:T.busy)}
+ }).catch(function(e){b.disabled=false;wrong(e)}).finally(function(){busy[song.id]=0})}
+
+function look(){var q=$('q').value.trim(),f=$('found');$('clear').hidden=!$('q').value;$('kind').hidden=!q;f.hidden=!q;$('line').hidden=!!q;if(!q){asking++;f.textContent='';return}
+ var mine=++asking;f.textContent='';for(var i=0;i<5;i++)f.appendChild(el('div','wait'));
+ call('/search?v='+(videos?1:0)+'&q='+encodeURIComponent(q)).then(function(a){if(mine!==asking)return;f.textContent='';if(!a.songs.length){f.appendChild(el('div','empty',T.nothing));return}
+  var ul=el('ul');a.songs.forEach(function(s){var li=line(s),b=el('button','round add');b.setAttribute('aria-label',T.add+' '+s.title);b.appendChild(icon(PLUS));b.onclick=function(){add(s,b)};li.appendChild(b);ul.appendChild(li)});f.appendChild(ul)
+ }).catch(function(e){if(mine!==asking)return;f.textContent='';if(e.code!=='gone'&&e.code!=='kicked'&&e.code!=='join')f.appendChild(el('div','empty',T.search));if(e.code!=='search')wrong(e)})}
+var typing;
+$('q').oninput=function(ev){clearTimeout(typing);if(!$('q').value.trim())return look();$('clear').hidden=false;if(ev.isComposing)return;typing=setTimeout(look,600)};
+$('q').addEventListener('compositionend',function(){clearTimeout(typing);typing=setTimeout(look,600)});
+$('box').onsubmit=function(e){e.preventDefault();clearTimeout(typing);$('q').blur();look()};
+$('clear').onclick=function(){clearTimeout(typing);$('q').value='';look();$('q').focus()};
+function kind(v){videos=v;$('k0').setAttribute('aria-pressed',String(!v));$('k1').setAttribute('aria-pressed',String(v));look()}
+$('k0').onclick=function(){kind(false)};$('k1').onclick=function(){kind(true)};
+
+token=mem(KEY);if(token)enter();
+})();
+</script>
+</body>
+</html>

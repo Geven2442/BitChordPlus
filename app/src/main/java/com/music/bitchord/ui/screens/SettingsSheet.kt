@@ -606,6 +606,10 @@ fun SettingsScreen(
                 row(connectTitle, "pc", "desktop", "computer", "laptop", "devices", "connect", "transfer") {
                     ConnectSettingsRow(onClick = onConnect)
                 }
+                // BitChord+ fork: everybody adds, one phone plays.
+                row(stringResource(R.string.songroom), "ktv", "karaoke", "request", "qr", "點歌", "queue") {
+                    SongRoomSettingsRow()
+                }
             }
 
             // The row that used to sit at the top of this group was called

@@ -22,6 +22,9 @@ sealed interface AppRoute {
     data object ListenTogether : AppRoute
     data object WearOs : AppRoute
     data object Connect : AppRoute
+
+    /** BitChord+ fork: 點歌房, this phone's own or the one it is a guest in. */
+    data object SongRoom : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
     data object History : AppRoute
