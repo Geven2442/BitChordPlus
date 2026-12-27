@@ -64,6 +64,25 @@ export function isSameRecording(a: Track, b: Track): boolean {
   return !left.size || !right.size || [...left].some((name) => right.has(name));
 }
 
+/** [tracks] without the songs [held] already has, or a second cut of one among themselves. */
+export function withoutRecordings(tracks: readonly Track[], held: readonly Track[]): Track[] {
+  // By title first: comparing every pair of a long list takes a dozen regexes each.
+  const byTitle = new Map<string, Track[]>();
+  const ids = new Set<string>();
+  const take = (track: Track) => {
+    ids.add(track.videoId);
+    const title = normalisedTitle(track.title);
+    byTitle.set(title, [...(byTitle.get(title) ?? []), track]);
+  };
+  held.forEach(take);
+  return tracks.filter((track) => {
+    if (ids.has(track.videoId)) return false;
+    if (byTitle.get(normalisedTitle(track.title))?.some((other) => isSameRecording(other, track))) return false;
+    take(track);
+    return true;
+  });
+}
+
 /**
  * The candidates worth appending after [existing]: nothing already queued,
  * nothing repeated, at most [limit]. [preferVideo] when the station was seeded

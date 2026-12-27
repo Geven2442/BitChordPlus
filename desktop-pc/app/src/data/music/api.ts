@@ -1,5 +1,5 @@
 import type { YTMusic, YTNodes } from 'youtubei.js/web';
-import type { Candidate } from '@/playback/queue/builder';
+import { withoutRecordings, type Candidate } from '@/playback/queue/builder';
 import { getInnertube, getMusicClient, getSignedInnertube } from '@/playback/youtube/innertube';
 import { isExactArtistMatch, normalizedArtistName } from '@/lib/artistCredits';
 import { best, queries, type MatchTarget } from '@/data/match/trackMatcher';
@@ -144,6 +144,72 @@ export async function fetchArtist(id: string): Promise<ArtistPage> {
     }
   }
   return page;
+}
+
+/** Pages of song search read for an artist, as on the phone (SEARCH_SUPPLEMENT_PAGES). */
+const ARTIST_SEARCH_PAGES = 3;
+
+/** Whether [track] is billed to this artist: their channel, or exactly their name. */
+function isBy(track: Track, artistId: string, name: string): boolean {
+  return track.artists.some((a) => a.id === artistId || isExactArtistMatch(a.name, name));
+}
+
+/**
+ * Songs search finds under the artist: some are filed under a show or a
+ * compilation and never reach the page's own list. A failed search adds
+ * nothing (YtMusicRepository.searchedArtistSongs).
+ */
+async function searchedArtistSongs(artistId: string, name: string): Promise<Track[]> {
+  if (!normalizedArtistName(name)) return [];
+  const found: Track[] = [];
+  try {
+    const yt = await getMusicClient();
+    const search = await yt.music.search(name, { type: 'song' });
+    let shelf = (search.songs ?? search.contents?.find((c) => c.type === 'MusicShelf')) as { contents?: readonly unknown[] } | undefined;
+    let page: Pick<Awaited<ReturnType<YTMusic.Search['getContinuation']>>, 'has_continuation' | 'getContinuation'> = search;
+    for (let read = 0; ; ) {
+      found.push(...mapPlaylistTracks(shelf?.contents ?? []).filter((t) => !t.video && isBy(t, artistId, name)));
+      if (++read >= ARTIST_SEARCH_PAGES || !page.has_continuation) break;
+      const next = await page.getContinuation();
+      shelf = next.contents as unknown as { contents?: readonly unknown[] } | undefined;
+      page = next;
+    }
+  } catch {
+    // What was read so far still counts.
+  }
+  return found;
+}
+
+/**
+ * Every song of an artist, in the order the phone plays them: their whole
+ * songs list, then what search finds beyond it (YtMusicRepository.artistPage).
+ */
+export async function fetchArtistSongs(artist: ArtistPage): Promise<Track[]> {
+  const fromList = async () => {
+    const listId = artist.topSongsSeeAll?.browseId;
+    if (!listId?.startsWith('VL')) return artist.topSongs;
+    const { page, more } = await fetchPlaylist(listId);
+    const tracks = [...page.tracks];
+    for (let next = more; next; ) {
+      const chunk: Paged<Track[]> = await next();
+      tracks.push(...chunk.data);
+      next = chunk.next;
+    }
+    return tracks.length ? tracks : artist.topSongs;
+  };
+  const [listed, searched] = await Promise.all([fromList(), searchedArtistSongs(artist.id, artist.name)]);
+  return [...listed, ...withoutRecordings(searched, listed)];
+}
+
+/** Subscribes to an artist's channel, or unsubscribes (Innertube.setSubscribed). */
+export async function setSubscribed(channelId: string, subscribed: boolean): Promise<void> {
+  const yt = await getSignedInnertube();
+  const response = await yt.actions.execute(subscribed ? '/subscription/subscribe' : '/subscription/unsubscribe', {
+    channelIds: [channelId],
+    client: 'YTMUSIC',
+  });
+  // A refused write can still answer 200, with an error for a body.
+  if ((response.data as Raw | undefined)?.error) throw new Error('YouTube didn’t take the subscription');
 }
 
 function playlistTracks(page: YTMusic.Playlist): Paged<Track[]> {

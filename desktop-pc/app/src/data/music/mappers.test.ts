@@ -160,6 +160,7 @@ describe('artist', () => {
     expect(artist.name).not.toBe('');
     expect(artist.heroImage).toMatch(/^https:/);
     expect(artist.topSongs.length).toBeGreaterThan(0);
+    expect(artist.subscription).toEqual({ channelId: 'UCq19-LqvG35A-30oyAiPiqA', subscribed: false });
     expect(artist.shelves.some((s) => s.items[0]?.kind === 'album')).toBe(true);
     expect(artist.shelves.some((s) => s.layout === 'circle')).toBe(true);
     expect(artist.description).toContain('https://en.wikipedia.org/wiki/Radiohead');

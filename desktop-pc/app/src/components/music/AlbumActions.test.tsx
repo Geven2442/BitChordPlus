@@ -84,6 +84,7 @@ vi.mock('@/data/music/queries', () => ({
   useRemoveFromPlaylist: () => ({ mutate: vi.fn(), isPending: false }),
   useRemoveFromHistory: () => ({ mutate: vi.fn(), isPending: false }),
   useSetListSaved: () => ({ mutate: vi.fn(), isPending: false }),
+  useSetSubscribed: () => ({ mutate: vi.fn(), isPending: false }),
   useArtist: () => ({
     data: mockArtistData,
     isError: false,

@@ -117,6 +117,12 @@ export interface PlaylistPage extends HeaderInfo {
   tracks: Track[];
 }
 
+export interface ArtistSubscription {
+  /** The channel the button acts on, which an aliased page's own id may not be. */
+  channelId: string;
+  subscribed: boolean;
+}
+
 export interface ArtistPage {
   id: string;
   name: string;
@@ -127,6 +133,8 @@ export interface ArtistPage {
   audience: string | null;
   topSongs: Track[];
   topSongsSeeAll: BrowseLink | null;
+  /** The header's Subscribe button; its state only means something signed in. */
+  subscription?: ArtistSubscription | null;
   shelves: Shelf[];
 }
 

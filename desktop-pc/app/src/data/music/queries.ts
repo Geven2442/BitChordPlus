@@ -15,6 +15,7 @@ import {
   addToPlaylist,
   fetchAlbum,
   fetchArtist,
+  fetchArtistSongs,
   fetchBrowse,
   fetchCategories,
   fetchExplore,
@@ -27,6 +28,7 @@ import {
   fetchSearch,
   fetchSuggestions,
   setListSaved,
+  setSubscribed,
   setTrackLiked,
   setTrackDisliked,
   removeFromPlaylist,
@@ -35,7 +37,7 @@ import {
   type Paged,
 } from './api';
 import { isLibrarySection, LIKED_MUSIC_PLAYLIST, type LibrarySection } from './library';
-import type { AlbumPage, BrowseLink, BrowsePage, HeaderInfo, PlaylistPage, Shelf, Track } from './types';
+import type { AlbumPage, ArtistPage, BrowseLink, BrowsePage, HeaderInfo, PlaylistPage, Shelf, Track } from './types';
 
 // TanStack Query for every browse request (prompt §1: caching, dedupe,
 // retries). YouTube requests need the extension, so every query waits for it;
@@ -47,6 +49,13 @@ export const albumQuery = (id: string) =>
   queryOptions({ queryKey: ['music', 'album', id], queryFn: () => fetchAlbum(id), staleTime: STALE });
 export const artistQuery = (id: string) =>
   queryOptions({ queryKey: ['music', 'artist', id], queryFn: () => fetchArtist(id), staleTime: STALE });
+/** Every song of an artist, read behind the few their page opens with (fetchArtistSongs). */
+export const artistSongsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['music', 'artist-songs', id],
+    queryFn: async () => fetchArtistSongs(await queryClient.ensureQueryData(artistQuery(id))),
+    staleTime: STALE,
+  });
 export const exploreQuery = () =>
   queryOptions({ queryKey: ['music', 'explore'], queryFn: fetchExplore, staleTime: STALE });
 export const categoriesQuery = () =>
@@ -398,6 +407,20 @@ export function useSetListSaved() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['music', 'library'] });
     },
+  });
+}
+
+/** Subscribe to an artist or take it back, shown at once and put back if YouTube refuses. */
+export function useSetSubscribed(artistId: string) {
+  const mark = (subscribed: boolean) =>
+    queryClient.setQueryData<ArtistPage>(artistQuery(artistId).queryKey, (page) =>
+      page?.subscription ? { ...page, subscription: { ...page.subscription, subscribed } } : page,
+    );
+  return useMutation({
+    mutationFn: ({ channelId, subscribed }: { channelId: string; subscribed: boolean }) => setSubscribed(channelId, subscribed),
+    onMutate: ({ subscribed }) => void mark(subscribed),
+    onError: (_error, { subscribed }) => void mark(!subscribed),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['music', 'library', 'artists'] }),
   });
 }
 

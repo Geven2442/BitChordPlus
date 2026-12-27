@@ -1,6 +1,8 @@
-import { drainPlaylist, playlistCachedTracks } from '@/data/music/queries';
+import { artistSongsQuery, drainPlaylist, playlistCachedTracks } from '@/data/music/queries';
 import type { ArtistRef, MusicItem, Track } from '@/data/music/types';
 import type { QueueSource } from '@/playback/queue/timeline';
+import { queryClient } from '@/lib/queryClient';
+import { withoutRecordings } from '@/playback/queue/builder';
 import { usePlayer } from '@/state/player';
 
 let playlistFillToken = 0;
@@ -33,6 +35,27 @@ function keepPlaylistQueueFilled(context: ListContext, tracks: Track[], ordered:
       usePlayer.getState().appendContextTracks(prepareTracks(fresh, context), source);
     },
   });
+}
+
+/**
+ * An artist starts from the few songs their page opens with; the rest of theirs
+ * is read behind it and goes in after, in order, as on the phone (ArtistSongs.kt).
+ * Dropped once something else is played.
+ */
+function keepArtistQueueFilled(context: ListContext, started: Track[]): void {
+  const { source } = context;
+  if (source.type !== 'artist' || !source.id) return;
+  const token = ++playlistFillToken;
+  queryClient
+    .fetchQuery(artistSongsQuery(source.id))
+    .then((all) => {
+      if (token !== playlistFillToken || !isQueueHoldingSource(source)) return;
+      const rest = withoutRecordings(all, started).filter((t) => !t.unavailable);
+      usePlayer.getState().appendContextTracks(prepareTracks(rest, context), source);
+    })
+    .catch(() => {
+      // The songs already queued still play; the next Play reads the list again.
+    });
 }
 
 /** A shelf or search item as a queue track. */
@@ -91,6 +114,15 @@ export function prepareTracks(
 export function playList(tracks: Track[], startIndex: number, context: ListContext) {
   usePlayer.getState().playTracks(prepareTracks(tracks, context), startIndex, context.source);
   keepPlaylistQueueFilled(context, tracks, true);
+  keepArtistQueueFilled(context, tracks);
+}
+
+/** Play on an artist: their songs in order, so a shuffle left on goes off first (the phone's onPlay). */
+export function playInOrder(tracks: Track[], context: ListContext) {
+  if (!tracks.length) return;
+  const player = usePlayer.getState();
+  if (player.shuffle) player.toggleShuffle();
+  playList(tracks, 0, context);
 }
 
 /** The header's Shuffle: shuffle on, and the list from a random track (avoiding repeating the playing track). */
@@ -108,4 +140,5 @@ export function shuffleList(tracks: Track[], context: ListContext) {
     : Math.floor(Math.random() * tracks.length);
   player.playTracks(prepareTracks(tracks, context), startIndex, context.source);
   keepPlaylistQueueFilled(context, tracks, false);
+  keepArtistQueueFilled(context, tracks);
 }
