@@ -54,7 +54,7 @@ jobs:
         run: |
           docker run -d --name caddy2 --network host caddy:2 \
             caddy reverse-proxy --internal-certs --from https://ktv.test.example:9443 --to 127.0.0.1:8790
-          at="--noproxy * --resolve ktv.test.example:9443:127.0.0.1"
+          at="--resolve ktv.test.example:9443:127.0.0.1"
           for _ in $(seq 20); do curl -skf $at https://ktv.test.example:9443/healthz && break; sleep 1; done
           key=$(cat ~/bitchord-songroom/key)
           # 101 is the phone's connection getting through the proxy.
