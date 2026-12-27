@@ -107,7 +107,7 @@
     <string name="songroom">Song room</string>
     <string name="songroom_subtitle">Friends scan a code and add songs to this phone</string>
     <string name="songroom_open_count">Open · %1$d here</string>
-    <string name="songroom_intro">Open a room and let everyone on the same Wi-Fi or your hotspot scan a code to add songs. They need no app and no account. Only this phone plays.</string>
+    <string name="songroom_intro">Open a room and friends scan a code to add songs. They need no app and no account. Only this phone plays.</string>
     <string name="songroom_open_room">Open a room</string>
     <string name="songroom_opening">Opening…</string>
     <string name="songroom_failed">The room could not be opened. Try again.</string>
@@ -158,4 +158,25 @@
     <string name="songroom_offline">Can’t reach the host’s phone. Check that you are on the same Wi-Fi or hotspot.</string>
     <string name="songroom_gone">This room has closed.</string>
     <string name="songroom_kicked">The host removed you from the room.</string>
+    <string name="songroom_far">Add songs from any network</string>
+    <string name="songroom_far_none">Needs a server of your own. Tap to set it up.</string>
+    <string name="songroom_far_footer">Guests can then use mobile data instead of joining the same Wi-Fi. The app comes with no shared server; whoever wants this runs their own.</string>
+    <string name="songroom_far_paste">Paste the server’s setup link</string>
+    <string name="songroom_far_how">How to run one</string>
+    <string name="songroom_far_bad">That isn’t a setup link. It starts with https:// and has a long key after the #.</string>
+    <string name="songroom_far_saved">Server added</string>
+    <string name="songroom_far_not_saved">The key can’t be stored safely on this phone, so the server was not added.</string>
+    <string name="songroom_far_forget">Remove this server</string>
+    <string name="songroom_far_on">" · connected"</string>
+    <string name="songroom_far_connecting">" · connecting…"</string>
+    <string name="songroom_far_refused">" · key not accepted, add it again"</string>
+    <string name="songroom_far_full">" · no space for another room"</string>
+    <string name="songroom_far_ask">Use %1$s?</string>
+    <string name="songroom_far_ask_text">Song rooms you open will go through this server. Only add one that you or someone you trust runs.</string>
+    <string name="songroom_far_use">Use it</string>
+    <string name="songroom_any_network">Any network</string>
+    <string name="songroom_scan_far">From any network, scan this with the camera</string>
+    <string name="songroom_scan_far_away">The server connection dropped, reconnecting. The link stays the same.</string>
+    <string name="songroom_share_far">Add songs to %1$s: %2$s</string>
+    <string name="songroom_offline_far">Can’t reach the room right now. Trying again by itself.</string>
 </resources>

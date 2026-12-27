@@ -10,12 +10,14 @@ import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
 
 /**
@@ -33,6 +35,8 @@ object SongRoomClient {
         val problem: String? = null,
     ) {
         val joined: Boolean get() = token != null
+        /** Reached from any network, rather than over a shared Wi-Fi. */
+        val far: Boolean get() = link?.let(SongRoomAddress::isFar) == true
     }
 
     private val _state = MutableStateFlow(State())
@@ -51,10 +55,19 @@ object SongRoomClient {
         app = context.applicationContext
     }
 
-    /** `bitchord://songroom?u=<the room's address>`, from the web page's "Open in BitChord+". */
+    /**
+     * `bitchord://songroom?u=<the room's address>`, from the web page's "Open in
+     * BitChord+", or `?server=<the relay's setup link>`, from the relay's own page.
+     */
     fun consume(intent: Intent?): Boolean {
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return false
         if (uri.scheme != "bitchord" || uri.host != "songroom") return false
+        runCatching { SongRoomServerLink.parse(uri.getQueryParameter("server")) }.getOrNull()?.let {
+            intent.data = null
+            SongRoom.offerServer(it)
+            requestOpen()
+            return true
+        }
         val link = roomIn(uri) ?: return false
         intent.data = null
         if (_state.value.link != link) _state.value = State(link = link)
@@ -81,7 +94,13 @@ object SongRoomClient {
     suspend fun refresh() {
         val now = _state.value
         val link = now.link ?: return
-        val view = call<Unit, RoomView>("$link/state", now.token ?: return, null) ?: return
+        val tag = now.view?.tag
+        val answer = call<Unit, JsonObject>("$link/state${if (tag != null) "?e=$tag" else ""}", now.token ?: return, null) ?: return
+        val view = if ("same" in answer) {
+            now.view
+        } else {
+            runCatching { SongRoomJson.decodeFromJsonElement(serializer<RoomView>(), answer) }.getOrNull()
+        } ?: return
         _state.update { if (it.link == link && it.joined) it.copy(view = view, problem = null) else it }
     }
 
@@ -117,7 +136,7 @@ object SongRoomClient {
             403 -> _state.update { State(link = it.link, problem = "kicked") }
             404 -> _state.update { State(link = it.link, problem = "gone") }
             401 -> _state.update { it.copy(token = null, view = null) }
-            0 -> _state.update { it.copy(problem = "offline") }
+            0, 503 -> _state.update { it.copy(problem = "offline") }
         }
         return null
     }
@@ -126,11 +145,13 @@ object SongRoomClient {
         // The host is on the Wi-Fi, which needn't be the network Android sends
         // everything else over (a hotspot without internet, say).
         val target = URL(url)
-        val connection = (wifi()?.openConnection(target, Proxy.NO_PROXY) ?: target.openConnection(Proxy.NO_PROXY)) as HttpURLConnection
+        val far = SongRoomAddress.isFar(url)
+        val connection = (wifi().takeUnless { far }?.openConnection(target, Proxy.NO_PROXY) ?: target.openConnection(Proxy.NO_PROXY)) as HttpURLConnection
         try {
             connection.connectTimeout = 5_000
             connection.readTimeout = 20_000
             connection.instanceFollowRedirects = false
+            if (far) connection.setRequestProperty(SongRoomServer.DEVICE_HEADER, deviceFor(url))
             token?.let { connection.setRequestProperty(SongRoomServer.TOKEN_HEADER, it) }
             if (body != null) {
                 val bytes = body.toByteArray()
@@ -148,6 +169,14 @@ object SongRoomClient {
         }
     }.getOrDefault(0 to "")
 
+    /** This phone's name for itself in one room; another room gets another, so the two can't be matched up. */
+    private fun deviceFor(url: String): String {
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val own = prefs.getString(KEY_DEVICE, null) ?: SongRoomGuests.randomCode(32).also { prefs.edit().putString(KEY_DEVICE, it).apply() }
+        val room = url.substringBefore("/r/") + url.substringAfter("/r/").take(8)
+        return MessageDigest.getInstance("SHA-256").digest("$own|$room".toByteArray()).take(16).joinToString("") { "%02x".format(it) }
+    }
+
     @Suppress("DEPRECATION") // The callback API can't answer "is there one right now".
     private fun wifi() = runCatching {
         val manager = app.getSystemService(ConnectivityManager::class.java)
@@ -160,4 +189,5 @@ object SongRoomClient {
 
     private const val PREFS = "bitchord_songroom"
     private const val KEY_NAME = "guest_name"
+    private const val KEY_DEVICE = "guest_device"
 }

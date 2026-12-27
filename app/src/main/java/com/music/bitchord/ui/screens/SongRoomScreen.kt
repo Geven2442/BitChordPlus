@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,6 +65,8 @@ import com.music.bitchord.songroom.RoomSong
 import com.music.bitchord.songroom.SongRoom
 import com.music.bitchord.songroom.SongRoomClient
 import com.music.bitchord.songroom.SongRoomGuests
+import com.music.bitchord.songroom.SongRoomRelay
+import com.music.bitchord.songroom.SongRoomServerLink
 import com.music.bitchord.ui.components.IosSwitch
 import com.music.bitchord.ui.components.PillTextField
 import com.music.bitchord.ui.components.QrCode
@@ -107,6 +110,7 @@ fun SongRoomOpener(onOpen: () -> Unit) {
 @Composable
 fun SongRoomScreen(contentPadding: PaddingValues, modifier: Modifier = Modifier) {
     val guest by SongRoomClient.state.collectAsStateWithLifecycle()
+    OfferedServer()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -124,6 +128,7 @@ private fun ColumnScope.HostPage() {
     val room by SongRoom.state.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<String?>(null) }
     val foreground = rememberIsForeground()
+    LaunchedEffect(Unit) { SongRoom.loadServer() }
     LaunchedEffect(room.open, foreground) {
         while (room.open && foreground) {
             SongRoom.refresh()
@@ -179,6 +184,7 @@ private fun ColumnScope.HostPage() {
             onClick = { SongRoom.setInTurn(!room.inTurn) },
         )
     }
+    FarSettings(room.far)
 
     if (room.open) {
         SettingsGroup(header = stringResource(R.string.songroom_line), footer = stringResource(R.string.songroom_line_footer)) {
@@ -213,6 +219,93 @@ private fun ColumnScope.HostPage() {
     }
 }
 
+/** Letting guests in from any network, through a server this phone's owner runs. */
+@Composable
+private fun FarSettings(far: SongRoom.Far?) {
+    val context = LocalContext.current
+    val uris = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var pasting by rememberSaveable { mutableStateOf<String?>(null) }
+    SettingsGroup(footer = stringResource(R.string.songroom_far_footer)) {
+        if (far != null) {
+            SettingsRow(
+                icon = SfIcons.Language,
+                title = stringResource(R.string.songroom_far),
+                subtitle = far.name + when (far.status) {
+                    null -> ""
+                    SongRoomRelay.Status.ON -> stringResource(R.string.songroom_far_on)
+                    SongRoomRelay.Status.CONNECTING -> stringResource(R.string.songroom_far_connecting)
+                    SongRoomRelay.Status.REFUSED -> stringResource(R.string.songroom_far_refused)
+                    SongRoomRelay.Status.FULL -> stringResource(R.string.songroom_far_full)
+                },
+                trailing = { IosSwitch(checked = far.on, onCheckedChange = SongRoom::setFar) },
+                onClick = { SongRoom.setFar(!far.on) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Trash,
+                title = stringResource(R.string.songroom_far_forget),
+                onClick = SongRoom::forgetServer,
+            )
+            return@SettingsGroup
+        }
+        SettingsRow(
+            icon = SfIcons.Language,
+            title = stringResource(R.string.songroom_far),
+            subtitle = stringResource(R.string.songroom_far_none),
+            onClick = { pasting = if (pasting == null) "" else null },
+        )
+        val text = pasting ?: return@SettingsGroup
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            PillTextField(
+                value = text,
+                onValueChange = { pasting = it.take(400) },
+                placeholder = stringResource(R.string.songroom_far_paste),
+                container = MaterialTheme.colorScheme.background,
+            )
+            Row {
+                TextButton(
+                    onClick = {
+                        val link = SongRoomServerLink.parse(text)
+                        if (link == null) {
+                            say(context, context.getString(R.string.songroom_far_bad))
+                        } else {
+                            pasting = null
+                            scope.launch { useServer(context, link) }
+                        }
+                    },
+                ) { Text(stringResource(R.string.save)) }
+                TextButton(onClick = { runCatching { uris.openUri(SERVER_GUIDE) } }) {
+                    Text(stringResource(R.string.songroom_far_how))
+                }
+            }
+        }
+    }
+}
+
+/** A link from the server's own page asks first: it decides where this phone's rooms go. */
+@Composable
+private fun OfferedServer() {
+    val room by SongRoom.state.collectAsStateWithLifecycle()
+    val link = room.offered ?: return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = SongRoom::declineServer,
+        title = { Text(stringResource(R.string.songroom_far_ask, link.name)) },
+        text = { Text(stringResource(R.string.songroom_far_ask_text)) },
+        confirmButton = {
+            TextButton(onClick = { scope.launch { useServer(context, link) } }) { Text(stringResource(R.string.songroom_far_use)) }
+        },
+        dismissButton = { TextButton(onClick = SongRoom::declineServer) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private suspend fun useServer(context: Context, link: SongRoomServerLink) {
+    val kept = SongRoom.useServer(link)
+    say(context, context.getString(if (kept) R.string.songroom_far_saved else R.string.songroom_far_not_saved))
+}
+
 @Composable
 private fun ColumnScope.Invite(room: SongRoom.State) {
     val context = LocalContext.current
@@ -224,26 +317,37 @@ private fun ColumnScope.Invite(room: SongRoom.State) {
     QrCode(link, modifier = Modifier.align(Alignment.CenterHorizontally), size = 232.dp, quietZone = 16.dp)
     Spacer(Modifier.height(14.dp))
     Text(
-        text = stringResource(if (room.way?.hotspot == true) R.string.songroom_scan_hotspot else R.string.songroom_scan),
+        text = stringResource(
+            when {
+                room.showsFar && room.far?.status != SongRoomRelay.Status.ON -> R.string.songroom_scan_far_away
+                room.showsFar -> R.string.songroom_scan_far
+                room.way?.hotspot == true -> R.string.songroom_scan_hotspot
+                else -> R.string.songroom_scan
+            },
+        ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
     )
     Text(
-        text = link.removePrefix("http://"),
+        text = link.removePrefix("http://").removePrefix("https://"),
         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onBackground,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
     )
-    // On both a Wi-Fi and its own hotspot, guests may be on either.
-    if (room.ways.size > 1) {
+    // Guests may be on this phone's Wi-Fi, on its hotspot, or somewhere else.
+    val far = room.far?.link != null
+    if (room.ways.size + (if (far) 1 else 0) > 1) {
         Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            room.ways.take(3).forEach { way ->
+            if (far) {
+                Chip(stringResource(R.string.songroom_any_network), selected = room.showsFar) { SongRoom.pickWay(SongRoom.FAR) }
+            }
+            room.ways.take(if (far) 2 else 3).forEach { way ->
                 Chip(
                     text = stringResource(if (way.hotspot) R.string.songroom_hotspot else R.string.songroom_wifi),
-                    selected = way == room.way,
+                    selected = !room.showsFar && way == room.way,
                     onClick = { SongRoom.pickWay(way.address) },
                 )
             }
@@ -257,7 +361,7 @@ private fun ColumnScope.Invite(room: SongRoom.State) {
         }
         Chip(stringResource(R.string.share), selected = false) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.songroom_share_text, room.name, link))
+                .putExtra(Intent.EXTRA_TEXT, context.getString(if (room.showsFar) R.string.songroom_share_far else R.string.songroom_share_text, room.name, link))
             runCatching { context.startActivity(Intent.createChooser(send, null)) }
         }
     }
@@ -280,7 +384,7 @@ private fun ColumnScope.GuestPage(state: SongRoomClient.State) {
     val problem = when (state.problem) {
         "gone" -> stringResource(R.string.songroom_gone)
         "kicked" -> stringResource(R.string.songroom_kicked)
-        "offline" -> stringResource(R.string.songroom_offline)
+        "offline" -> stringResource(if (state.far) R.string.songroom_offline_far else R.string.songroom_offline)
         else -> null
     }
     if (problem != null) Note(problem)
@@ -447,7 +551,9 @@ suspend fun sendToSongRoom(context: Context, song: Song) {
 private fun answerText(context: Context, answer: AddAnswer?): String = when (answer?.status) {
     "ok" -> if (answer.ahead > 0) context.getString(R.string.songroom_added, answer.ahead) else context.getString(R.string.songroom_added_first)
     "full" -> context.getString(R.string.songroom_full)
-    null -> context.getString(R.string.songroom_offline)
+    null -> context.getString(
+        if (SongRoomClient.state.value.far) R.string.songroom_offline_far else R.string.songroom_offline,
+    )
     else -> context.getString(R.string.songroom_busy)
 }
 
@@ -539,3 +645,4 @@ private fun Note(text: String) {
 }
 
 private const val REFRESH_MS = 2_500L
+private const val SERVER_GUIDE = "https://github.com/Geven2442/BitChordPlus/tree/main/songroom-relay#readme"

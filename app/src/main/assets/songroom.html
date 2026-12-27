@@ -108,19 +108,19 @@ li .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowr
 <script>
 (function(){
 'use strict';
-var ZH=/^zh/i.test(navigator.language||'zh');
+var ZH=/^zh/i.test(navigator.language||'zh'),FAR=location.protocol==='https:';
 var T=ZH?{
  door:'點歌房',hint:'取個名字，大家才知道歌是誰點的',name:'你的名字',go:'進去點歌',app:'用 BitChord+ 開啟',me:'你是 ',
  now:'正在播放',paused:'暫停中',by:' 點的',idle:'還沒有歌在播',idle2:'點第一首吧',q:'搜尋歌名或歌手',songs:'歌曲',videos:'影片',next:'接下來',fair:' · 大家輪流',
  none:'還沒有人點歌',none2:'在上面搜尋，把歌丟進來',nothing:'找不到，換個關鍵字試試',added:'點好了，前面還有 {n} 首',first:'點好了，下一首就是你的',
  dup:'「{t}」已經在排隊了（{b} 點的）',again:'還是要點',full:'排太多首了，先聽幾首再點',busy:'房主現在不能收歌，等一下再試',search:'搜尋失敗，再試一次',slow:'按太快了，等一下',
- off:'連不到房主的手機，確認你還在同一個 Wi-Fi 或熱點',gone:'點歌房已經關了',kicked:'房主把你請出去了',badname:'這個名字不能用',removed:'拿掉了',late:'這首已經開始播了，拿不掉',take:'拿掉這首',add:'點這首',clear:'清除',you:'你'
+ off:FAR?'連不上，正在重試…':'連不到房主的手機，確認你還在同一個 Wi-Fi 或熱點',away:'房主的手機斷線了，接回來會自動恢復',gone:'點歌房已經關了',kicked:'房主把你請出去了',badname:'這個名字不能用',removed:'拿掉了',late:'這首已經開始播了，拿不掉',take:'拿掉這首',add:'點這首',clear:'清除',you:'你'
 }:{
  door:'Song room',hint:'Pick a name so people know who asked for what',name:'Your name',go:'Start adding songs',app:'Open in BitChord+',me:'You are ',
  now:'Now playing',paused:'Paused',by:'',idle:'Nothing is playing yet',idle2:'Add the first song',q:'Search songs or artists',songs:'Songs',videos:'Videos',next:'Up next',fair:' · taking turns',
  none:'No requests yet',none2:'Search above and drop a song in',nothing:'Nothing found, try other words',added:'Added, {n} songs ahead of it',first:'Added, yours is next',
  dup:'“{t}” is already waiting (asked for by {b})',again:'Add anyway',full:'Too many waiting, let a few play first',busy:'The host can’t take songs right now',search:'Search failed, try again',slow:'Slow down a little',
- off:'Can’t reach the host’s phone. Are you still on the same Wi-Fi or hotspot?',gone:'This room has closed',kicked:'The host removed you',badname:'That name can’t be used',removed:'Removed',late:'That one already started',take:'Remove this song',add:'Add this song',clear:'Clear',you:'you'
+ off:FAR?'Can’t connect, trying again…':'Can’t reach the host’s phone. Are you still on the same Wi-Fi or hotspot?',away:'The host’s phone is offline. This carries on by itself when it is back.',gone:'This room has closed',kicked:'The host removed you',badname:'That name can’t be used',removed:'Removed',late:'That one already started',take:'Remove this song',add:'Add this song',clear:'Clear',you:'you'
 };
 if(!ZH)document.documentElement.lang='en';
 var $=function(id){return document.getElementById(id)};
@@ -138,25 +138,26 @@ if(/Android/i.test(navigator.userAgent)){$('app').hidden=false;$('app').textCont
 var hush;
 function say(text,act,run){var s=$('say'),b=s.querySelector('button');s.querySelector('span').textContent=text;b.hidden=!act;b.textContent=act||'';b.onclick=function(){s.className='';run&&run()};s.className='on';clearTimeout(hush);hush=setTimeout(function(){s.className=''},act?7000:2600)}
 
+var device=mem('device:'+base);if(!device){device='';var r=new Uint8Array(16);crypto.getRandomValues(r);r.forEach(function(b){device+=('0'+b.toString(16)).slice(-2)});mem('device:'+base,device)}
 function call(path,body){
- var o={headers:{},cache:'no-store'};if(token)o.headers['X-Room-Token']=token;
+ var o={headers:{},cache:'no-store'};if(FAR)o.headers['X-Room-Device']=device;if(token)o.headers['X-Room-Token']=token;
  if(body){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
  var stop=window.AbortController?new AbortController():null,t=stop&&setTimeout(function(){stop.abort()},15000);if(stop)o.signal=stop.signal;
  return fetch(base+path,o).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error);e.code=j.error;throw e}return j})}).finally(function(){clearTimeout(t)})
 }
 function over(text){ended=true;$('room').hidden=true;$('door').hidden=false;$('title').textContent=text;$('hint').textContent='';$('enter').hidden=true;$('app').hidden=true;$('glow').className=''}
 function wrong(e){if(e.code==='gone')return over(T.gone);if(e.code==='kicked')return over(T.kicked);if(e.code==='join'){token=null;mem(KEY,null);$('room').hidden=true;$('door').hidden=false;return}
- if(!e.code){off(true);return}say(e.code==='slow'?T.slow:e.code==='search'?T.search:e.code==='late'?T.late:T.busy)}
-function off(on){$('off').hidden=!on;$('off').textContent=T.off}
+ if(!e.code||e.code==='away'){off(true,e.code);return}say(e.code==='slow'?T.slow:e.code==='search'?T.search:e.code==='late'?T.late:T.busy)}
+function off(on,why){$('off').hidden=!on;$('off').textContent=why?T.away:T.off}
 
 $('name').value=mem('name')||'';
 $('enter').onsubmit=function(ev){ev.preventDefault();var n=$('name').value.trim();if(!n){$('name').focus();return}
- $('go').disabled=true;call('/join',{name:n}).then(function(a){token=a.token;mem(KEY,token);mem('name',n);enter()}).catch(function(e){e.code==='name'||e.code==='bad'?say(T.badname):e.code?wrong(e):say(T.off)}).finally(function(){$('go').disabled=false})};
+ $('go').disabled=true;call('/join',{name:n}).then(function(a){token=a.token;mem(KEY,token);mem('name',n);enter()}).catch(function(e){e.code==='name'||e.code==='bad'?say(T.badname):e.code==='away'?say(T.away):e.code?wrong(e):say(T.off)}).finally(function(){$('go').disabled=false})};
 function enter(){$('door').hidden=true;$('room').hidden=false;window.scrollTo(0,0);tick()}
 
 var timer;
 function tick(){clearTimeout(timer);if(!token||ended)return;
- call('/state').then(function(v){off(false);view=v;draw()}).catch(function(e){if(e.code)wrong(e);else off(true)}).finally(function(){if(!document.hidden&&token&&!ended)timer=setTimeout(tick,2500)})}
+ call('/state'+(view&&view.tag?'?e='+view.tag:'')).then(function(v){off(false);if(v.same)return;view=v;draw()}).catch(wrong).finally(function(){if(!document.hidden&&token&&!ended)timer=setTimeout(tick,2500)})}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)tick()});
 
 function draw(){

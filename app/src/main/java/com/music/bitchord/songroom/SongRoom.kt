@@ -2,6 +2,8 @@ package com.music.bitchord.songroom
 
 import android.content.ComponentName
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Looper
 import android.widget.Toast
 import androidx.media3.common.Player
@@ -9,6 +11,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
+import com.music.bitchord.auth.EncryptedPrefs
 import com.music.bitchord.connect.ConnectStore
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -34,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,10 +54,23 @@ import kotlinx.coroutines.withContext
  * [SongRoomServer] on the local network; every song a guest asks for becomes an
  * ordinary "Playing next" row in this phone's queue, so it can be dragged and
  * removed like any other, and the list that was playing carries on after them.
+ * With a relay set up, the same room is reachable from any network too.
  */
 object SongRoom {
     /** One of this phone's own addresses a guest could reach. */
     data class Way(val address: String, val hotspot: Boolean)
+
+    /**
+     * The relay this phone's rooms may go through ([SongRoomRelay]). There is
+     * none unless its owner set one up: this app comes with no server of its own.
+     */
+    data class Far(
+        val name: String,
+        val on: Boolean,
+        val status: SongRoomRelay.Status? = null,
+        /** What guests open; stays through a dropped connection, which it outlives. */
+        val link: String? = null,
+    )
 
     data class GuestRow(val id: String, val name: String, val here: Boolean)
 
@@ -66,14 +83,20 @@ object SongRoom {
         val code: String = "",
         val port: Int = 0,
         val ways: List<Way> = emptyList(),
-        /** The address picked by hand; null while the best one is used. */
+        /** The address picked by hand, or [FAR]; null while the best one is used. */
         val picked: String? = null,
+        val far: Far? = null,
+        /** A relay a link asked to use, until its owner says yes or no. */
+        val offered: SongRoomServerLink? = null,
         val guests: List<GuestRow> = emptyList(),
         val now: RoomNow? = null,
         val rows: List<RoomRow> = emptyList(),
     ) {
         val way: Way? get() = ways.firstOrNull { it.address == picked } ?: ways.firstOrNull()
-        val link: String? get() = way?.takeIf { open }?.let { "http://${it.address}:$port/r/$code" }
+        /** Whether what is shown is the link that works from any network. */
+        val showsFar: Boolean get() = far?.link != null && (picked == null || picked == FAR)
+        val link: String?
+            get() = if (!open) null else if (showsFar) far?.link else way?.let { "http://${it.address}:$port/r/$code" }
     }
 
     private val _state = MutableStateFlow(State())
@@ -84,6 +107,10 @@ object SongRoom {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> })
 
     private var server: SongRoomServer? = null
+    private var relay: SongRoomRelay? = null
+    private var relayWatch: Job? = null
+    private var page = ""
+    private var desk: SongRoomDesk? = null
     private var guests = SongRoomGuests()
     private var closer: Job? = null
 
@@ -119,7 +146,8 @@ object SongRoom {
                 app.assets.open("songroom.html").bufferedReader().use { it.readText() }
                     .replace("__APP_ID__", BuildConfig.APPLICATION_ID)
             }.getOrNull()
-            val started = html?.let { SongRoomServer(code, guests, host) { it } }
+            val answers = SongRoomDesk(guests, host)
+            val started = html?.let { SongRoomServer(code, answers) { it } }
             val port = started?.start()
             if (started == null || port == null) {
                 started?.stop()
@@ -127,11 +155,15 @@ object SongRoom {
                 return@launch
             }
             server = started
+            desk = answers
+            page = html
             _state.update {
                 it.copy(opening = false, open = true, code = code, port = port, ways = ways(), picked = null, guests = emptyList())
             }
             closer?.cancel()
             closer = launch { closeWhenForgotten() }
+            loadServer()
+            joinRelay()
         }
     }
 
@@ -139,8 +171,11 @@ object SongRoom {
         closer?.cancel()
         val stopping = server
         server = null
-        _state.update { State(name = it.name, inTurn = it.inTurn) }
+        _state.update {
+            State(name = it.name, inTurn = it.inTurn, far = it.far?.copy(status = null, link = null), offered = it.offered)
+        }
         scope.launch {
+            joinRelay()
             stopping?.stop()
             // The songs asked for stay queued; only this room's hold on the player goes.
             withContext(Dispatchers.Main) {
@@ -158,6 +193,105 @@ object SongRoom {
     fun setInTurn(on: Boolean) {
         prefs.edit().putBoolean(KEY_IN_TURN, on).apply()
         _state.update { it.copy(inTurn = on) }
+    }
+
+    // ---- The relay ----------------------------------------------------------------
+
+    @Volatile private var serverLink: SongRoomServerLink? = null
+    private var serverLoaded = false
+    private val serverLock = Mutex()
+    private val relayLock = Mutex()
+
+    /** Reads the relay's address and key; the encrypted store is too slow to open at launch. */
+    suspend fun loadServer() = serverLock.withLock {
+        if (serverLoaded) return@withLock
+        serverLoaded = true
+        val stored = withContext(Dispatchers.IO) {
+            runCatching { EncryptedPrefs.openSecure(app, SECRETS)?.getString(KEY_SERVER, null) }.getOrNull()
+        }
+        showServer(SongRoomServerLink.parse(stored))
+    }
+
+    private fun showServer(link: SongRoomServerLink?) {
+        serverLink = link
+        _state.update { it.copy(far = link?.let { l -> Far(l.name, on = prefs.getBoolean(KEY_FAR, true)) }) }
+    }
+
+    /** A link opened from outside; nothing is used until [useServer] is called for it. */
+    fun offerServer(link: SongRoomServerLink) = _state.update { it.copy(offered = link) }
+
+    fun declineServer() = _state.update { it.copy(offered = null) }
+
+    /** False when the key can't be kept safely on this phone. */
+    suspend fun useServer(link: SongRoomServerLink): Boolean {
+        loadServer()
+        val kept = withContext(Dispatchers.IO) {
+            runCatching {
+                EncryptedPrefs.openSecure(app, SECRETS)?.edit()?.putString(KEY_SERVER, "${link.base}/setup#${link.key}")?.commit()
+            }.getOrNull() == true
+        }
+        _state.update { it.copy(offered = null) }
+        if (!kept) return false
+        prefs.edit().putBoolean(KEY_FAR, true).apply()
+        showServer(link)
+        scope.launch { joinRelay() }
+        return true
+    }
+
+    fun forgetServer() {
+        scope.launch {
+            runCatching { EncryptedPrefs.openSecure(app, SECRETS)?.edit()?.remove(KEY_SERVER)?.commit() }
+            showServer(null)
+            joinRelay()
+        }
+    }
+
+    fun setFar(on: Boolean) {
+        prefs.edit().putBoolean(KEY_FAR, on).apply()
+        _state.update { it.copy(far = it.far?.copy(on = on, status = null, link = null)) }
+        scope.launch { joinRelay() }
+    }
+
+    /** Makes the connection to the relay match the room and the settings as they are now. */
+    private suspend fun joinRelay() = relayLock.withLock {
+        relayWatch?.cancel()
+        relayWatch = null
+        relay?.stop()
+        relay = null
+        val now = _state.value
+        val link = serverLink?.takeIf { now.open && now.far?.on == true } ?: return@withLock
+        val joining = SongRoomRelay(link, now.code, page, desk ?: return@withLock, scope)
+        relay = joining
+        relayWatch = scope.launch {
+            launch { followNetwork(joining) }
+            joining.status.collect { status ->
+                _state.update { s ->
+                    // Only for the room and the server it was started for.
+                    if (!s.open || s.code != now.code || serverLink != link) return@update s
+                    s.copy(far = s.far?.copy(status = status, link = joining.address.takeIf { status == SongRoomRelay.Status.ON } ?: s.far.link))
+                }
+            }
+        }
+        joining.start()
+    }
+
+    /** Walking out of the Wi-Fi leaves a connection that looks fine for a minute; this notices at once. */
+    private suspend fun followNetwork(relay: SongRoomRelay) {
+        val manager = app.getSystemService(ConnectivityManager::class.java) ?: return
+        var last: Network? = null
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (network == last) return
+                relay.networkChanged(another = last != null)
+                last = network
+            }
+        }
+        if (runCatching { manager.registerDefaultNetworkCallback(callback) }.isFailure) return
+        try {
+            awaitCancellation()
+        } finally {
+            runCatching { manager.unregisterNetworkCallback(callback) }
+        }
     }
 
     fun pickWay(address: String) = _state.update { it.copy(picked = address) }
@@ -208,7 +342,7 @@ object SongRoom {
 
     // ---- What guests can ask for ---------------------------------------------------
 
-    private val host = object : SongRoomServer.Host {
+    private val host = object : SongRoomDesk.Host {
         override val roomName: String get() = _state.value.name
         override val inTurn: Boolean get() = _state.value.inTurn
 
@@ -238,10 +372,10 @@ object SongRoom {
         override suspend fun remove(guest: SongRoomGuests.Guest, rid: String): Boolean =
             asked[rid]?.guestId == guest.id && takeOut(rid)
 
-        override suspend fun line(): SongRoomServer.Line = onPlayer { c ->
-            if (c.mediaItemCount == 0) return@onPlayer SongRoomServer.Line(null, emptyList())
+        override suspend fun line(): SongRoomDesk.Line = onPlayer { c ->
+            if (c.mediaItemCount == 0) return@onPlayer SongRoomDesk.Line(null, emptyList())
             val current = c.currentMediaItem
-            SongRoomServer.Line(
+            SongRoomDesk.Line(
                 now = current?.let { RoomNow(it.toSong().toRoomSong(any = true)!!, asked[it.queueEntryId]?.guestName, c.isPlaying) },
                 rows = c.waiting().take(MAX_SHOWN).map { index ->
                     val item = c.getMediaItemAt(index)
@@ -253,7 +387,7 @@ object SongRoom {
                     ) to by?.guestId
                 },
             )
-        } ?: SongRoomServer.Line(null, emptyList())
+        } ?: SongRoomDesk.Line(null, emptyList())
 
         override fun onGuestsChanged() = showGuests()
     }
@@ -370,7 +504,13 @@ object SongRoom {
 
     private val NOT_SHARED = listOf("rmnet", "ccmni", "pdp", "tun", "ppp", "wg", "clat", "v4-", "dummy", "ipsec", "p2p")
 
+    /** In place of an address: the link through the relay. */
+    const val FAR = "far"
+
     private const val HOST = "host"
+    private const val SECRETS = "bitchord_songroom_server"
+    private const val KEY_SERVER = "server"
+    private const val KEY_FAR = "far"
     private const val KEY_NAME = "name"
     private const val KEY_IN_TURN = "in_turn"
     private const val MAX_ROOM_NAME = 24

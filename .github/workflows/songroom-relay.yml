@@ -1,0 +1,50 @@
+name: Song room relay
+
+on:
+  push:
+    branches: [main]
+    paths: ['songroom-relay/**', '.github/workflows/songroom-relay.yml']
+  pull_request:
+    paths: ['songroom-relay/**', '.github/workflows/songroom-relay.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: songroom-relay/go.sum
+      - name: Tests
+        working-directory: songroom-relay
+        run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
+
+      # The installer for real, next to a Caddy that holds a certificate.
+      - name: Install beside Caddy
+        run: |
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 5 \
+            -keyout k.pem -out c.pem -subj /CN=ktv.test.example -addext subjectAltName=DNS:ktv.test.example
+          docker run -d --name caddy --network host -v caddy_data:/data caddy:2 caddy respond --listen :8099 ok
+          folder=/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/ktv.test.example
+          docker exec caddy mkdir -p -m 700 "$folder"
+          docker cp c.pem "caddy:$folder/ktv.test.example.crt"
+          docker cp k.pem "caddy:$folder/ktv.test.example.key"
+          docker exec caddy chown -R 0:0 "$folder"
+          docker exec caddy chmod 600 "$folder/ktv.test.example.key"
+          export RELAY_SOURCE="file://$PWD/songroom-relay"
+          bash songroom-relay/install.sh ktv.test.example 8443 | grep -v 'setup#'
+          before=$(sha256sum ~/bitchord-songroom/key)
+          bash songroom-relay/install.sh ktv.test.example 8443 >/dev/null
+          test "$before" = "$(sha256sum ~/bitchord-songroom/key)"
+          curl -fsS --cacert c.pem --resolve ktv.test.example:8443:127.0.0.1 https://ktv.test.example:8443/healthz
+          curl -s --cacert c.pem --resolve ktv.test.example:8443:127.0.0.1 https://ktv.test.example:8443/host | grep '"key"'
+
+      - name: Install behind a proxy
+        run: |
+          export RELAY_SOURCE="file://$PWD/songroom-relay"
+          bash songroom-relay/install.sh --behind-proxy https://ktv.test.example | grep -v 'setup#'
+          curl -fsS http://127.0.0.1:8790/healthz

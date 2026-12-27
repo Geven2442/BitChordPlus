@@ -57,8 +57,11 @@ data class RoomView(
     val fair: Boolean,
     val now: RoomNow? = null,
     val queue: List<RoomRow> = emptyList(),
+    /** Names this very answer; a guest that sends it back is told [SameView] while nothing changed. */
+    val tag: String? = null,
 )
 
+@Serializable data class SameView(val same: Boolean = true)
 @Serializable data class JoinRequest(val name: String = "")
 @Serializable data class JoinAnswer(val token: String, val name: String, val room: String)
 @Serializable data class AddRequest(val song: RoomSong, val force: Boolean = false)
@@ -183,16 +186,48 @@ class SongRoomGuests(private val random: SecureRandom = SecureRandom(), private 
     }
 }
 
-/** A room's address, from a QR code or a link: only ever a phone on a private network. */
+/**
+ * A room's address, from a QR code or a link: a phone on a private network, or
+ * a relay somebody runs, which is only ever spoken to over HTTPS.
+ */
 object SongRoomAddress {
-    private val SHAPE = Regex("^http://(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3}):(\\d{4,5})/r/([a-z0-9]{8})/?$")
+    private val NEAR = Regex("^http://(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3}):(\\d{4,5})/r/([a-z0-9]{8})/?$")
+    private val FAR = Regex("^(https://$DOMAIN)/r/([a-z0-9]{8})/?$")
 
     /** [text] in its plain form, or null when it is not a room's address. */
     fun parse(text: String?): String? {
-        val match = SHAPE.matchEntire(text?.trim() ?: return null) ?: return null
+        val given = text?.trim() ?: return null
+        FAR.matchEntire(given)?.let { far ->
+            return far.groupValues[1].takeIf(::portFits)?.let { "$it/r/${far.groupValues[2]}" }
+        }
+        val match = NEAR.matchEntire(given) ?: return null
         val (a, b, c, d) = match.destructured.toList().take(4).map { it.toInt() }
         if (listOf(a, b, c, d).any { it > 255 } || match.groupValues[5].toInt() !in 1024..65535) return null
         val private = a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168)
         return if (private) "http://$a.$b.$c.$d:${match.groupValues[5]}/r/${match.groupValues[6]}" else null
+    }
+
+    /** Whether a room's address works from anywhere rather than only on one network. */
+    fun isFar(link: String): Boolean = link.startsWith("https://")
+
+    internal fun portFits(base: String): Boolean =
+        base.removePrefix("https://").substringAfter(':', "443").toInt() in 1..65535
+
+    // A name, never a bare number: certificates and links are both for names.
+    internal const val DOMAIN = "(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](?::\\d{1,5})?"
+}
+
+/** The relay this phone's rooms go through: whose it is and the key that lets a phone open rooms on it. */
+data class SongRoomServerLink(val base: String, val key: String) {
+    val name: String get() = base.removePrefix("https://")
+
+    companion object {
+        private val SHAPE = Regex("^(https://${SongRoomAddress.DOMAIN})/setup#([A-Za-z0-9_-]{24,128})$")
+
+        /** From the link the relay's installer shows, `https://<name>/setup#<key>`. */
+        fun parse(text: String?): SongRoomServerLink? =
+            SHAPE.matchEntire(text?.trim() ?: return null)
+                ?.takeIf { SongRoomAddress.portFits(it.groupValues[1]) }
+                ?.let { SongRoomServerLink(it.groupValues[1], it.groupValues[2]) }
     }
 }

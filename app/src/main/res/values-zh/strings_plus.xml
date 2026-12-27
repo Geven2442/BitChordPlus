@@ -107,7 +107,7 @@
     <string name="songroom">点歌房</string>
     <string name="songroom_subtitle">朋友扫 QR code，一起把歌丢到这支手机</string>
     <string name="songroom_open_count">开放中 · %1$d 人在线</string>
-    <string name="songroom_intro">开一间点歌房，同一个 Wi-Fi 或连你热点的朋友扫 QR code 就能点歌，不用装 App 也不用登录。只有这支手机会出声。</string>
+    <string name="songroom_intro">开一间点歌房，朋友扫 QR code 就能点歌，不用装 App 也不用登录。只有这支手机会出声。</string>
     <string name="songroom_open_room">开点歌房</string>
     <string name="songroom_opening">开房中…</string>
     <string name="songroom_failed">开房失败，请再试一次。</string>
@@ -158,4 +158,25 @@
     <string name="songroom_offline">连不到房主的手机，确认你还在同一个 Wi-Fi 或热点。</string>
     <string name="songroom_gone">点歌房已经关了。</string>
     <string name="songroom_kicked">房主把你请出去了。</string>
+    <string name="songroom_far">任何网络都能点歌</string>
+    <string name="songroom_far_none">要有自己的服务器，点这里设置</string>
+    <string name="songroom_far_footer">朋友不用连同一个 Wi-Fi，用移动网络也能点。App 没有内置公用的服务器，想用的人要自己架一台。</string>
+    <string name="songroom_far_paste">粘贴服务器的设置链接</string>
+    <string name="songroom_far_how">怎么架</string>
+    <string name="songroom_far_bad">这不是设置链接。它以 https:// 开头，# 后面有一长串密钥。</string>
+    <string name="songroom_far_saved">服务器加好了</string>
+    <string name="songroom_far_not_saved">这支手机没办法安全存放密钥，所以没有加入。</string>
+    <string name="songroom_far_forget">移除这台服务器</string>
+    <string name="songroom_far_on">" · 已连上"</string>
+    <string name="songroom_far_connecting">" · 连接中…"</string>
+    <string name="songroom_far_refused">" · 密钥不对，请重新加入"</string>
+    <string name="songroom_far_full">" · 开的房间满了"</string>
+    <string name="songroom_far_ask">要用 %1$s 吗？</string>
+    <string name="songroom_far_ask_text">之后开的点歌房会经过这台服务器。只加你自己或信得过的人架的。</string>
+    <string name="songroom_far_use">使用</string>
+    <string name="songroom_any_network">任何网络</string>
+    <string name="songroom_scan_far">用哪个网络都行，相机扫这个</string>
+    <string name="songroom_scan_far_away">跟服务器断开了，正在重新连接，链接不会变</string>
+    <string name="songroom_share_far">来“%1$s”点歌：%2$s</string>
+    <string name="songroom_offline_far">现在连不上点歌房，会自动再试。</string>
 </resources>

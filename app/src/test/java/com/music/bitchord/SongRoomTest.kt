@@ -10,15 +10,32 @@ import com.music.bitchord.songroom.RoomRow
 import com.music.bitchord.songroom.RoomSong
 import com.music.bitchord.songroom.RoomView
 import com.music.bitchord.songroom.SearchAnswer
+import com.music.bitchord.songroom.SameView
 import com.music.bitchord.songroom.SongRoomAddress
+import com.music.bitchord.songroom.SongRoomDesk
 import com.music.bitchord.songroom.SongRoomGuests
 import com.music.bitchord.songroom.SongRoomJson
 import com.music.bitchord.songroom.SongRoomLine
+import com.music.bitchord.songroom.SongRoomRelay
 import com.music.bitchord.songroom.SongRoomServer
+import com.music.bitchord.songroom.SongRoomServerLink
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,14 +95,30 @@ class SongRoomTest {
     }
 
     @Test
-    fun `a room link is only ever a phone on a private network`() {
+    fun `a room link is a phone on a private network, or a relay over HTTPS`() {
         assertEquals("http://192.168.43.1:47820/r/abcdefgh", SongRoomAddress.parse("http://192.168.43.1:47820/r/abcdefgh/"))
         assertNotNull(SongRoomAddress.parse("http://10.0.0.5:50000/r/abcdefgh"))
+        assertEquals("https://ktv.example.com:8443/r/abcdefgh", SongRoomAddress.parse(" https://ktv.example.com:8443/r/abcdefgh/ "))
+        assertEquals("https://ktv.example.com/r/abcdefgh", SongRoomAddress.parse("https://ktv.example.com/r/abcdefgh"))
         listOf(
+            "http://ktv.example.com:8443/r/abcdefgh", "https://ktv.example.com:99999/r/abcdefgh", "https://localhost/r/abcdefgh",
+            "https://a@ktv.example.com/r/abcdefgh", "https://ktv.example.com/x/r/abcdefgh", "https://ktv.example.com/r/abcdefgh#x",
+            "https://-ktv.example.com/r/abcdefgh", "https://8.8.8.8/r/abcdefgh",
             null, "", "https://192.168.43.1:47820/r/abcdefgh", "http://8.8.8.8:47820/r/abcdefgh", "http://127.0.0.1:47820/r/abcdefgh",
             "http://192.168.43.1:80/r/abcdefgh", "http://192.168.43.1:47820/r/abcdefgh?x=1", "http://192.168.43.1:47820@evil.tw/r/abcdefgh",
             "http://192.168.43.999:47820/r/abcdefgh", "http://evil.tw:47820/r/abcdefgh",
         ).forEach { assertNull(it, SongRoomAddress.parse(it)) }
+    }
+
+    @Test
+    fun `a server's setup link gives its address and key, and nothing less does`() {
+        val key = "0123456789abcdef0123456789abcdef"
+        assertEquals(SongRoomServerLink("https://ktv.example.com:8443", key), SongRoomServerLink.parse(" https://ktv.example.com:8443/setup#$key\n"))
+        assertEquals("ktv.example.com:8443", SongRoomServerLink("https://ktv.example.com:8443", key).name)
+        listOf(
+            null, "", "https://ktv.example.com:8443/setup", "https://ktv.example.com/setup#short", "http://ktv.example.com/setup#$key",
+            "https://ktv.example.com/r/abcdefgh#$key", "https://1.2.3.4/setup#$key", "https://ktv.example.com:0/setup#$key",
+        ).forEach { assertNull(it, SongRoomServerLink.parse(it)) }
     }
 
     @Test
@@ -116,7 +149,7 @@ class SongRoomTest {
 
     // ---- The server ----------------------------------------------------------------
 
-    private class FakeHost(override var inTurn: Boolean = true) : SongRoomServer.Host {
+    private class FakeHost(override var inTurn: Boolean = true) : SongRoomDesk.Host {
         override val roomName = "國聿的點歌房"
         val line = mutableListOf<Triple<String, RoomSong, SongRoomGuests.Guest>>()
         private var next = 0
@@ -141,7 +174,7 @@ class SongRoomTest {
 
         override suspend fun remove(guest: SongRoomGuests.Guest, rid: String) = line.removeAll { it.first == rid && it.third.id == guest.id }
 
-        override suspend fun line() = SongRoomServer.Line(
+        override suspend fun line() = SongRoomDesk.Line(
             RoomNow(RoomSong("ddddddddddd", "I LIKE IT", "BABYMONSTER"), "小明", playing = true),
             line.map { (rid, song, guest) -> RoomRow(rid, song, guest.name) to guest.id },
         )
@@ -153,7 +186,7 @@ class SongRoomTest {
     private val html get() = listOf("src/main/assets/songroom.html", "app/src/main/assets/songroom.html").map(::File).first { it.exists() }.readText()
 
     private fun open(host: FakeHost, guests: SongRoomGuests = SongRoomGuests()): String = runBlocking {
-        val s = SongRoomServer("testroom", guests, host) { html }.also { server = it }
+        val s = SongRoomServer("testroom", SongRoomDesk(guests, host)) { html }.also { server = it }
         "http://127.0.0.1:${s.start()}/r/testroom"
     }
 
@@ -200,6 +233,22 @@ class SongRoomTest {
     }
 
     @Test
+    fun `a page that already has the line is told so instead of getting it again`() {
+        val host = FakeHost()
+        val room = open(host)
+        val ming = join(room, "小明")
+        val mei = join(room, "小美")
+        val view = read<RoomView>(call("$room/state", ming).second)
+        assertTrue(read<SameView>(call("$room/state?e=${view.tag}", ming).second).same)
+        // The same line reads differently to somebody else.
+        assertNotEquals(view.tag, read<RoomView>(call("$room/state", mei).second).tag)
+        call("$room/add", mei, json(AddRequest(host.catalogue[0])))
+        val changed = read<RoomView>(call("$room/state?e=${view.tag}", ming).second)
+        assertEquals(1, changed.queue.size)
+        assertNotEquals(view.tag, changed.tag)
+    }
+
+    @Test
     fun `nothing answers without the code or a name, and bad input is turned away`() {
         val guests = SongRoomGuests()
         val room = open(FakeHost(), guests)
@@ -228,6 +277,125 @@ class SongRoomTest {
     fun `only this network's own devices are answered`() {
         listOf("192.168.1.9", "10.1.2.3", "127.0.0.1", "fe80::1%wlan0").forEach { assertTrue(it, SongRoomServer.isLocal(it)) }
         listOf("8.8.8.8", "100.64.1.1", "").forEach { assertFalse(it, SongRoomServer.isLocal(it)) }
+    }
+
+    // ---- Through a relay -------------------------------------------------------------
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @After fun cancel() = scope.cancel()
+
+    /** The relay's end of one phone's connection. */
+    private class RelayEnd : WebSocketListener() {
+        val heard = LinkedBlockingQueue<String>()
+        lateinit var socket: WebSocket
+        override fun onOpen(webSocket: WebSocket, response: Response) { socket = webSocket }
+        override fun onMessage(webSocket: WebSocket, text: String) { heard += text }
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
+        fun next(): String = heard.poll(5, TimeUnit.SECONDS) ?: error("the phone said nothing")
+    }
+
+    private fun phone(relay: MockWebServer, guests: SongRoomGuests = SongRoomGuests()) = SongRoomRelay(
+        SongRoomServerLink("http://127.0.0.1:${relay.port}", "the-key"), "testroom", "<p>page</p>", SongRoomDesk(guests, FakeHost()), scope,
+    )
+
+    private fun SongRoomRelay.await(status: SongRoomRelay.Status) = runBlocking { withTimeout(8_000) { this@await.status.first { it == status } } }
+
+    @Test
+    fun `the phone brings its room to the relay, answers through it, comes back after a drop and says goodbye`() {
+        MockWebServer().use { web ->
+            val ends = List(2) { RelayEnd() }
+            ends.forEach { web.enqueue(MockResponse().withWebSocketUpgrade(it)) }
+            web.start()
+            val guests = SongRoomGuests()
+            val phone = phone(web, guests)
+            phone.start()
+            val request = web.takeRequest(5, TimeUnit.SECONDS)!!
+            assertEquals("/host" to "Bearer the-key", request.path to request.getHeader("Authorization"))
+            assertEquals("""{"code":"testroom","page":"<p>page</p>"}""", ends[0].next())
+            assertEquals(SongRoomRelay.Status.CONNECTING, phone.status.value)
+            ends[0].socket.send("""{"ready":true}""")
+            phone.await(SongRoomRelay.Status.ON)
+            assertEquals("http://127.0.0.1:${web.port}/r/testroom", phone.address)
+
+            ends[0].socket.send("""{"id":7,"call":"join","from":"d:abc","body":"{\"name\":\"小明\"}"}""")
+            val joined = ends[0].next()
+            assertTrue(joined, joined.startsWith("""{"id":7,"status":200,"body":"{\"token\":"""))
+            assertEquals("relay:d:abc", guests.all().single().address)
+            ends[0].socket.send("""{"id":8,"call":"state","from":"d:abc","token":"nope"}""")
+            assertEquals("""{"id":8,"status":401,"body":"{\"error\":\"join\"}"}""", ends[0].next())
+
+            ends[0].socket.close(1001, "restarting")
+            assertEquals("""{"code":"testroom","page":"<p>page</p>"}""", ends[1].next())
+            ends[1].socket.send("""{"ready":true}""")
+            phone.await(SongRoomRelay.Status.ON)
+            phone.stop()
+            assertEquals("""{"bye":true}""", ends[1].next())
+        }
+    }
+
+    @Test
+    fun `a wrong key is not tried again, and a full relay is`() {
+        MockWebServer().use { web ->
+            web.enqueue(MockResponse().setResponseCode(401))
+            web.start()
+            val phone = phone(web)
+            phone.start()
+            phone.await(SongRoomRelay.Status.REFUSED)
+            Thread.sleep(1_500)
+            assertEquals(1, web.requestCount)
+        }
+        MockWebServer().use { web ->
+            val full = object : WebSocketListener() {
+                override fun onMessage(webSocket: WebSocket, text: String) { webSocket.close(4001, "full") }
+            }
+            val end = RelayEnd()
+            web.enqueue(MockResponse().withWebSocketUpgrade(full))
+            web.enqueue(MockResponse().withWebSocketUpgrade(end))
+            web.start()
+            val phone = phone(web)
+            phone.start()
+            phone.await(SongRoomRelay.Status.FULL)
+            phone.networkChanged(another = false)
+            end.next()
+            end.socket.send("""{"ready":true}""")
+            phone.await(SongRoomRelay.Status.ON)
+            phone.stop()
+        }
+    }
+
+    /**
+     * The phone's side against the real server, given its address and key by hand
+     * (`SONGROOM_RELAY=http://127.0.0.1:8443#key`). With `SONGROOM_DEMO` too, holds the room open for a browser.
+     */
+    @Test
+    fun `through the real relay`() {
+        val (base, key) = System.getenv("SONGROOM_RELAY")?.split("#").also { assumeTrue(it != null) }!!
+        val host = FakeHost()
+        val code = SongRoomGuests.randomCode(8)
+        val phone = SongRoomRelay(SongRoomServerLink(base, key), code, html, SongRoomDesk(SongRoomGuests(), host), scope)
+        phone.start()
+        phone.await(SongRoomRelay.Status.ON)
+        val room = phone.address
+        assertEquals(200 to html, call(room))
+        val ming = join(room, "小明")
+        val found = read<SearchAnswer>(call("$room/search?q=${java.net.URLEncoder.encode("怪獸 & 怪獸", "UTF-8")}&v=0", ming).second).songs
+        assertEquals("在一起 <img src=x onerror=alert(1)>", found[1].title)
+        assertEquals("ok", read<AddAnswer>(call("$room/add", ming, json(AddRequest(found[0]))).second).status)
+        val view = read<RoomView>(call("$room/state", ming).second)
+        assertEquals("小明", view.queue.single().by)
+        assertTrue(read<SameView>(call("$room/state?e=${view.tag}", ming).second).same)
+        assertEquals(502, call("$room/search?q=${java.net.URLEncoder.encode("壞掉", "UTF-8")}", ming).first)
+        System.getenv("SONGROOM_DEMO")?.let { file ->
+            File(file).writeText(room)
+            while (File(file).exists()) {
+                // A file next to it stands for the phone losing its network.
+                if (File("$file.drop").delete()) phone.networkChanged(another = true)
+                Thread.sleep(200)
+            }
+        }
+        phone.stop()
+        Thread.sleep(500)
+        assertEquals(404, call("$room/state", ming).first)
     }
 
     /** Not a test: holds a room open for a browser when asked to by hand. */
