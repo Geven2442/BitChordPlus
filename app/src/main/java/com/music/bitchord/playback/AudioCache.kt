@@ -210,6 +210,7 @@ object AudioCache {
     const val QUEUE_DEPTH = QUEUE_LOOKAHEAD + 1
 
     private lateinit var cache: SimpleCache
+    private lateinit var youTubeCacheGuard: YouTubeCacheGuard
 
     private lateinit var appContext: Context
 
@@ -240,6 +241,7 @@ object AudioCache {
         val databaseProvider = StandaloneDatabaseProvider(context)
         migrateFromCacheDir(File(context.cacheDir, LEGACY_CACHE_DIR_NAME), dir, databaseProvider)
         cache = SimpleCache(dir, evictor, databaseProvider)
+        youTubeCacheGuard = YouTubeCacheGuard(cache)
         // Builds before album/explicit/video-aware and credit-aware matching
         // may have cached a completely different recording under a YouTube
         // track's `#alt` key.
@@ -394,6 +396,13 @@ object AudioCache {
             .onSuccess { TrackLog.d(TAG, "discarded unused rendition $key", about = mediaIdIn(uri)) }
             .onFailure { TrackLog.d(TAG, "rendition $key still in use: ${it.message}", about = mediaIdIn(uri)) }
     }
+
+    /** The failed request names its actual cache key, even if the settings have since changed it. */
+    fun discardIncompleteYouTubeFile(key: String): Boolean = runCatching {
+        youTubeCacheGuard.discardIncomplete(key)
+    }.onFailure {
+        TrackLog.d(TAG, "could not discard incomplete YouTube entry $key: ${it.message}")
+    }.getOrDefault(false)
 
     /**
      * Throws away one named rendition of [uri] because its bytes cannot be
@@ -817,6 +826,34 @@ object AudioCache {
         }
     }
 
+    /** Both resolved network bytes and smart-buffer handovers pass here before being read. */
+    fun verifyYouTubeFile(spec: DataSpec, servedUrl: String) {
+        val key = spec.key ?: return
+        if (!::youTubeCacheGuard.isInitialized || !guardsYouTubeFile(spec.uri, key)) return
+        val host = Uri.parse(servedUrl).host?.lowercase(Locale.ROOT).orEmpty()
+        val url = servedUrl.takeIf { isYouTubeHost(host) && !StreamContainer.isManifest(it) }
+        youTubeCacheGuard.beforeUpstream(key, url)
+    }
+
+    private fun guardsYouTubeFile(uri: Uri, key: String): Boolean =
+        uri.scheme == "bitchord" && uri.authority == "watch" &&
+            uri.getQueryParameter("v") != null &&
+            key.substringAfter('#', "").let { it != "hifi" && !it.startsWith("hifi-") }
+
+    private fun guardedKey(spec: DataSpec, key: String): String {
+        if (guardsYouTubeFile(spec.uri, key)) {
+            val videoId = spec.uri.getQueryParameter("v")
+            val assumeYouTube = key == videoId || key == "$videoId#watch" ||
+                key == "$videoId#original" || key == "$videoId#original#watch"
+            youTubeCacheGuard.beforeRead(key, assumeYouTube)
+        }
+        return key
+    }
+
+    private fun isYouTubeHost(host: String): Boolean =
+        host == "googlevideo.com" || host.endsWith(".googlevideo.com") ||
+            host == "youtube.com" || host.endsWith(".youtube.com")
+
     /**
      * Whose file [servedUrl] is.
      *
@@ -829,7 +866,7 @@ object AudioCache {
      */
     private fun originOf(uri: Uri, mediaId: String, servedUrl: String): Origin {
         val host = runCatching { Uri.parse(servedUrl).host }.getOrNull()?.lowercase(Locale.ROOT).orEmpty()
-        if (host.endsWith("googlevideo.com") || host.endsWith("youtube.com")) return Origin.YOUTUBE
+        if (isYouTubeHost(host)) return Origin.YOUTUBE
         if (host.endsWith("saavncdn.com") || host.endsWith("jiosaavn.com")) return Origin.JIOSAAVN
         val upgrade = QualityUpgrade.forcedStream(uri)
         val configId = when {
@@ -1164,7 +1201,7 @@ object AudioCache {
         return if (mb >= 1024) "%.1f GB".format(Locale.ROOT, mb / 1024) else "%.1f MB".format(Locale.ROOT, mb)
     }
 
-    private const val META_ORIGIN = "bc_origin"
+    private const val META_ORIGIN = YouTubeCacheGuard.META_ORIGIN
     private const val META_MEDIA_ID = "bc_media_id"
     private const val META_TITLE = "bc_title"
     private const val META_ARTIST = "bc_artist"
@@ -1324,10 +1361,10 @@ object AudioCache {
     private fun cacheSink() = CacheDataSink.Factory().setCache(cache).setFragmentSize(FRAGMENT_BYTES)
 
     private fun cacheFactory(upstream: DataSource.Factory) = CacheDataSource.Factory()
-        .setCache(cache)
+        .setCache(youTubeCacheGuard)
         .setCacheWriteDataSinkFactory(cacheSink())
         .setUpstreamDataSourceFactory(upstream)
-        .setCacheKeyFactory(keyFactory)
+        .setCacheKeyFactory { spec -> guardedKey(spec, keyFactory.buildCacheKey(spec)) }
         // A cache write that fails (full disk, evicted mid-write) should drop
         // to streaming, not surface as a playback error.
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
@@ -1351,10 +1388,10 @@ object AudioCache {
      * read, and every attempt past the first costs nothing.
      */
     private fun readAheadCacheFactory(upstream: DataSource.Factory) = CacheDataSource.Factory()
-        .setCache(cache)
+        .setCache(youTubeCacheGuard)
         .setCacheWriteDataSinkFactory(cacheSink())
         .setUpstreamDataSourceFactory(upstream)
-        .setCacheKeyFactory(keyFactory)
+        .setCacheKeyFactory { spec -> guardedKey(spec, keyFactory.buildCacheKey(spec)) }
 
     /** Set once the player exists; read-ahead resolves streams the same way. */
     private var upstreamFactory: DataSource.Factory? = null
@@ -1384,10 +1421,10 @@ object AudioCache {
         if (!::cache.isInitialized) return null
         val upstream = upstreamFactory ?: return null
         val factory = CacheDataSource.Factory()
-            .setCache(cache)
+            .setCache(youTubeCacheGuard)
             .setCacheWriteDataSinkFactory(cacheSink())
             .setUpstreamDataSourceFactory(upstream)
-            .setCacheKeyFactory { videoId }
+            .setCacheKeyFactory { spec -> guardedKey(spec, videoId) }
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         return factory to Uri.parse(AutomixAnalysisSource.opusUri(videoId))
     }
@@ -1684,7 +1721,12 @@ object AudioCache {
 
     /** @return true once every range of [videoId] is on disk. */
     private suspend fun cacheWholeOnce(videoId: String): Boolean {
-        val total = runCatching { StreamResolver.contentLength(videoId) }.getOrNull()
+        val uri = Uri.parse("bitchord://watch?v=$videoId")
+        val resolvedKey = cacheKeyOf(uri)
+        val fileLength = youTubeCacheGuard.fileLength(resolvedKey)
+        val key = if (fileLength != null) resolvedKey else videoId
+        if ((key == resolvedKey || heldByYouTube(key)) && isComplete(key)) return true
+        val total = fileLength ?: runCatching { StreamResolver.contentLength(videoId) }.getOrNull()
             ?: return false
 
         var position = 0L
@@ -1695,13 +1737,13 @@ object AudioCache {
             // now" case the guard in [fetchWhole] exists for.
             if (pendingQueue.firstOrNull() != videoId) return false
             val length = minOf(CHUNK_BYTES, total - position)
-            if (cache.getCachedBytes(videoId, position, length) < length) {
-                fetch(videoId, position, length)
+            if (cache.getCachedBytes(key, position, length) < length) {
+                fetch(key, uri, position, length, pinKey = fileLength != null)
                 // Written nowhere means the entry is held elsewhere; the rest
                 // of this pass would be just as wasted. See [fetch] for why
                 // this can be true even though the fetch just above returned
                 // without error.
-                if (cache.getCachedBytes(videoId, position, length) < length) return false
+                if (cache.getCachedBytes(key, position, length) < length) return false
             }
             position += length
         }
@@ -2017,7 +2059,6 @@ object AudioCache {
                         /* pinKey = */ false,
                     )
                 }
-                if (total > 0) recordContentLength(videoId, total)
                 val held = alignmentPrefixBytes(videoId)
                 if (held < MIN_ALIGNMENT_PREFIX_BYTES) {
                     // The one line that says *this* fetch failed, as opposed to
@@ -2085,33 +2126,6 @@ object AudioCache {
                 TrackLog.d(TAG, "partial head for $videoId is in use: ${it.message}", about = videoId)
             }
             .isSuccess
-    }
-
-    /**
-     * Writes [videoId]'s real size into its cache metadata, which a bounded
-     * fetch does not.
-     *
-     * Media3 records a resource's length from a response that describes the
-     * whole resource. [requestAnalysisHead] asks for a megabyte, so the response
-     * describes a megabyte, and the entry is left with no length at all — which
-     * is not a cosmetic gap. Everything downstream divides by it: the analyzer
-     * ranks renditions by how much *audio* each holds, so a length of zero makes
-     * a freshly fetched head score zero seconds and lose to any sibling holding
-     * a sliver of an unusable one. That is how a track whose opening had just
-     * been downloaded went on reading as having nothing.
-     *
-     * Cheap because [StreamResolver] has the number already: it was read to
-     * resolve the stream this fetch just pulled from.
-     */
-    private fun recordContentLength(videoId: String, total: Long) {
-        if (ContentMetadata.getContentLength(cache.getContentMetadata(videoId)) > 0) return
-        if (total <= 0) return
-        runCatching {
-            cache.applyContentMetadataMutations(
-                videoId,
-                ContentMetadataMutations().apply { ContentMetadataMutations.setContentLength(this, total) },
-            )
-        }.onFailure { TrackLog.d(TAG, "could not record length for $videoId: ${it.message}", about = videoId) }
     }
 
     /**
@@ -2474,17 +2488,16 @@ object AudioCache {
         TrackLog.d(TAG, "read-ahead fetching $cacheKey [$position, ${position + length})", about = about)
 
         val source = readAheadCacheFactory(upstream)
-            .apply { if (pinKey) setCacheKeyFactory { cacheKey } }
+            .apply { if (pinKey) setCacheKeyFactory { spec -> guardedKey(spec, cacheKey) } }
             .createDataSource()
         val spec = DataSpec.Builder()
             .setUri(uri)
             .setPosition(position)
             .setLength(length)
             .build()
-        val writer = CacheWriter(source, spec, /* temporaryBuffer = */ null, /* listener = */ null)
-
         runCatching {
             withContext(Dispatchers.IO) {
+                val writer = CacheWriter(source, spec, /* temporaryBuffer = */ null, /* listener = */ null)
                 // CacheWriter blocks in a read loop and checks this flag between
                 // reads; cancelling the coroutine alone would leave it running.
                 val handle = coroutineContext.job.invokeOnCompletion { writer.cancel() }
@@ -2495,6 +2508,7 @@ object AudioCache {
                 }
             }
         }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
             // Expected on a skip, and never worth failing playback over — see
             // [readAheadCacheFactory] for why this is now also the ordinary
             // shape of losing the race to the player.

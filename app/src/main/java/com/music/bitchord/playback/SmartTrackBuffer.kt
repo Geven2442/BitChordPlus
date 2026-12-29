@@ -617,9 +617,13 @@ object SmartTrackBuffer {
      * bytes already on disk are seekable immediately. A copy belonging to a
      * different resolved stream than playback is now using is refused.
      */
-    internal fun acquirePlaybackBuffer(uri: String): BufferedPlayback? = synchronized(lock) {
+    internal fun acquirePlaybackBuffer(
+        uri: String,
+        acceptStream: (String) -> Boolean = { true },
+    ): BufferedPlayback? = synchronized(lock) {
         val record = recordsByUri[uri] ?: return@synchronized null
         if (!recordUsableLocked(record)) return@synchronized null
+        if (!acceptStream(record.streamUrl)) return@synchronized null
         val handle = try {
             RandomAccessFile(record.file, "r")
         } catch (e: Exception) {
@@ -2305,7 +2309,18 @@ object SmartTrackBuffer {
                     listeners = listeners.toList(),
                 )
             },
-            acquirePlayback = { playbackUri -> acquirePlaybackBuffer(playbackUri) },
+            acquirePlayback = { playbackUri ->
+                acquirePlaybackBuffer(playbackUri) { streamUrl ->
+                    try {
+                        openedSpec?.let { AudioCache.verifyYouTubeFile(it, streamUrl) }
+                        true
+                    } catch (_: YouTubeCacheGuard.Mismatch) {
+                        // Leave this copy untouched. The resolving upstream
+                        // may still be able to continue the cached file.
+                        false
+                    }
+                }
+            },
             onEvent = { message, mediaId -> TrackLog.d(TAG, message, about = mediaId) },
             checkBytesFor = { playbackUri -> handoverCheckBytesFor(playbackUri) },
             rangeRequestBytesFor = { playbackUri, requested -> seekAheadBytesFor(playbackUri, requested) },

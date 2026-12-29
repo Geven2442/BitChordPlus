@@ -2290,6 +2290,7 @@ class PlaybackService : MediaLibraryService() {
             // hand. See [StreamContainer].
             streamResolver.resolveDataSpec(dataSpec).also { resolved ->
                 val resolvedUrl = resolved.uri.toString()
+                AudioCache.verifyYouTubeFile(dataSpec, resolvedUrl)
                 val mediaId = mediaIdIn(dataSpec.uri)
                 // The resolver seam is the one place where the virtual
                 // playback URI and the stream the player actually opens are
@@ -5627,7 +5628,10 @@ class PlaybackService : MediaLibraryService() {
      */
     private class PermanentAwareLoadErrorPolicy : DefaultLoadErrorHandlingPolicy() {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
-            if (loadErrorInfo.exception is ManifestSourceRequired || isPermanent(loadErrorInfo.exception)) {
+            if (loadErrorInfo.exception is ManifestSourceRequired ||
+                YouTubeCacheGuard.mismatchIn(loadErrorInfo.exception) != null ||
+                isPermanent(loadErrorInfo.exception)
+            ) {
                 return C.TIME_UNSET
             }
             return super.getRetryDelayMsFor(loadErrorInfo)
@@ -5724,6 +5728,10 @@ class PlaybackService : MediaLibraryService() {
             error,
             about = mediaId,
         )
+        YouTubeCacheGuard.mismatchIn(error)?.let { mismatch ->
+            if (attempts <= MAX_RECOVERIES) recoverYouTubeCache(player, item, position, mismatch.key)
+            return
+        }
         // A local file that is not there is the one failure retrying cannot
         // touch, and the only one where the fix is to stop asking for the file.
         //
@@ -5902,6 +5910,33 @@ class PlaybackService : MediaLibraryService() {
                 retryingMediaId = mediaId
                 player.seekTo(player.currentMediaItemIndex, position)
                 player.prepare()
+            }
+        }
+    }
+
+    private fun recoverYouTubeCache(player: ExoPlayer, item: MediaItem, position: Long, key: String) {
+        scope.launch(TrackLog.about(item.mediaId)) {
+            // Media3 closes the failed load first. If read-ahead still owns a
+            // hole, wait for it to release it before touching the entry.
+            val cleared = YouTubeCacheGuard.retryFrom(
+                positionMs = position,
+                waitForRelease = { delay(RECOVERY_DELAY_MS) },
+                discard = { withContext(Dispatchers.IO) { AudioCache.discardIncompleteYouTubeFile(key) } },
+            ) { resumeAt ->
+                withContext(Dispatchers.Main) {
+                    val current = player.currentMediaItem ?: return@withContext
+                    if (this@PlaybackService.player !== player ||
+                        current.mediaId != item.mediaId ||
+                        current.localConfiguration?.uri != item.localConfiguration?.uri
+                    ) return@withContext
+                    SmartTrackBuffer.forget(item.mediaId)
+                    retryingMediaId = item.mediaId
+                    player.seekTo(player.currentMediaItemIndex, resumeAt)
+                    player.prepare()
+                }
+            }
+            if (!cleared) {
+                TrackLog.w("BitChord", "incomplete cache entry $key is still in use", about = item.mediaId)
             }
         }
     }

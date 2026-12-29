@@ -4305,9 +4305,11 @@ fun NowPlayingScreen(
                                 .graphicsLayer {
                                     // The paused shrink and the swipe nudge only make
                                     // sense on the full sleeve.
+                                    val share = if (spotifyCanvasPresentation) 1f else bannerShare()
                                     val idle = cardScale()
-                                    scaleX = idle
-                                    scaleY = idle
+                                    val scale = idle + (1f - idle) * share
+                                    scaleX = scale
+                                    scaleY = scale
                                     translationX = swipeSettle.value * (1f - p())
                                 }
                                 // Collapsed, the sleeve is the way back: tapping the
