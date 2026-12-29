@@ -68,7 +68,7 @@ jobs:
       - run: chmod +x gradlew
 
       - name: Build the TV dev APK
-        run: ./gradlew :tv:assembleDevDebug
+        run: ./gradlew -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" :tv:assembleDevDebug
 
       - name: Upload the TV dev APK
         uses: actions/upload-artifact@v4
