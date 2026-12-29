@@ -126,20 +126,24 @@ suspend fun loadAutoplayTracks(
 }
 
 /**
- * Rows of [rows] (the playing track first, then what follows it) to drop because AutoPlay
+ * Rows of [rows] to drop because AutoPlay
  * brought a song that is already there, ascending. Between an AutoPlay video and the AutoPlay
- * audio of the same song, the video goes. The playing track and the listener's rows never do.
+ * audio of the same song, the video goes. History, the playing track and the listener's rows never do.
  */
-internal fun autoplayRepeats(rows: List<Song>): List<Int> {
+internal fun autoplayRepeats(rows: List<Song>, currentIndex: Int = 0): List<Int> {
     val kept = mutableListOf<Int>()
     val dropped = mutableListOf<Int>()
     for ((i, song) in rows.withIndex()) {
+        if (i <= currentIndex || song.queueTier != QueueTier.AUTOPLAY) {
+            kept += i
+            continue
+        }
         val twin = kept.firstOrNull {
             QueueBuilder.isSameRecording(rows[it], song) || QueueBuilder.isSameTitle(rows[it], song)
         }
-        if (i == 0 || twin == null || song.queueTier != QueueTier.AUTOPLAY) {
+        if (twin == null) {
             kept += i
-        } else if (twin != 0 && rows[twin].queueTier == QueueTier.AUTOPLAY && rows[twin].isVideo && !song.isVideo) {
+        } else if (twin > currentIndex && rows[twin].queueTier == QueueTier.AUTOPLAY && rows[twin].isVideo && !song.isVideo) {
             kept -= twin
             dropped += twin
             kept += i

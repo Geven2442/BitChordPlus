@@ -51,4 +51,18 @@ class ArtistSongsTest {
         )
         assertEquals(listOf(2, 5, 6), autoplayRepeats(rows))
     }
+
+    @Test
+    fun `autoplay cannot replay an alternate music video for a song already heard`() {
+        val audio = song("audio", "Runner Runner", QueueTier.AUTOPLAY).copy(artist = "婁峻碩")
+        val mv = song("mv", "婁峻碩SHOU - Runner Runner M/V", QueueTier.AUTOPLAY, video = true)
+            .copy(artist = "婁峻碩")
+        val current = song("current")
+        val manuallyQueued = mv.copy(videoId = "manual", queueTier = QueueTier.USER_QUEUE)
+        val rows = listOf(audio, current, mv, manuallyQueued, song("another", tier = QueueTier.AUTOPLAY))
+
+        assertEquals(listOf(2), autoplayRepeats(rows, currentIndex = 1))
+        assertEquals(listOf(2), autoplayRepeats(listOf(mv, current, audio), currentIndex = 1))
+        assertEquals(listOf(1), autoplayRepeats(listOf(current, mv, audio)))
+    }
 }

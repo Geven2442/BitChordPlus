@@ -1670,8 +1670,9 @@ class PlaybackService : MediaLibraryService() {
             val current = exoPlayer.currentMediaItemIndex
             if (current < 0 || current >= exoPlayer.mediaItemCount) return@launch
             val repeats = autoplayRepeats(
-                (current until exoPlayer.mediaItemCount).map { exoPlayer.getMediaItemAt(it).toSong() },
-            ).map { it + current }
+                (0 until exoPlayer.mediaItemCount).map { exoPlayer.getMediaItemAt(it).toSong() },
+                currentIndex = current,
+            )
             repeats.asReversed().forEach { exoPlayer.removeMediaItem(it) }
         }
     }

@@ -253,4 +253,18 @@ class QueueBuilderTest {
         assertFalse(QueueBuilder.isSameTitle(song("e", "Remix", "X"), song("f", "晴天 - Remix", "周杰倫")))
         assertFalse(QueueBuilder.isSameTitle(plain, song("g", "PPLin 林芃逸 - 另一首歌", "PPlin 林芃逸")))
     }
+
+    @Test
+    fun `an upload with a second stage name and an MV suffix is not recommended again`() {
+        val audio = song("audio", "Runner Runner", "婁峻碩")
+        val mv = video("mv", "婁峻碩SHOU - Runner Runner M/V", "婁峻碩")
+        val other = song("other", "Other Song", "Another Artist")
+        assertTrue(QueueBuilder.isSameTitle(audio, mv))
+        assertTrue(QueueBuilder.isSameTitle(mv, audio))
+        assertTrue(QueueBuilder.isSameTitle(audio, mv.copy(isVideo = false)))
+        assertEquals(listOf(other), QueueBuilder.extend(listOf(audio), listOf(mv, other), 10, preferVideos = true))
+        assertEquals(listOf(other), QueueBuilder.extend(listOf(mv), listOf(audio, other), 10))
+        assertFalse(QueueBuilder.isSameTitle(audio, mv.copy(title = "婁峻碩SHOU - Runner Runner (Remix) M/V")))
+        assertFalse(QueueBuilder.isSameTitle(audio, mv.copy(title = "其他人SHOU - Runner Runner M/V")))
+    }
 }

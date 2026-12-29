@@ -107,11 +107,21 @@ object QueueBuilder {
      */
     private fun nameKeys(song: Song): Set<String> {
         fun key(title: String) = foldedTitle(title).replace(" ", "")
-        val keys = mutableSetOf(key(song.title))
-        val head = key(song.title.substringBefore(" - ", ""))
-        val tail = song.title.substringAfter(" - ", "")
-        if (head.isNotEmpty() && tail.isNotEmpty() && artistSet(song.artist).any { key(it) == head }) {
-            keys += key(tail)
+        val title = song.title.replace(MUSIC_VIDEO_SUFFIX, "")
+        val keys = mutableSetOf(key(title))
+        val parts = ARTIST_TITLE_SEPARATOR.split(title, limit = 2)
+        if (parts.size == 2) {
+            val head = key(parts[0])
+            val tail = parts[1]
+            val videoUpload = song.isVideo || title != song.title
+            val credited = artistSet(song.artist).any { artist ->
+                val credit = key(artist)
+                head == credit || (videoUpload && HAN.containsMatchIn(credit) && (
+                    head.startsWith(credit) && LATIN_ALIAS.matches(head.removePrefix(credit)) ||
+                    head.endsWith(credit) && LATIN_ALIAS.matches(head.removeSuffix(credit))
+                ))
+            }
+            if (head.isNotEmpty() && tail.isNotEmpty() && credited) keys += key(tail)
         }
         coreKey(song.title)?.let { keys += it }
         return keys.filterTo(mutableSetOf()) { it.isNotEmpty() }
@@ -153,6 +163,13 @@ object QueueBuilder {
 
     private val HAN = Regex("\\p{IsHan}")
     private val QUOTED_NAME = Regex("[《〈]([^》〉]+)[》〉]")
+    private val ARTIST_TITLE_SEPARATOR = Regex("""\s+[-–—]\s+""")
+    // Some uploads append a second, Romanized stage name to the credited artist.
+    private val LATIN_ALIAS = Regex("""[a-z][a-z0-9]{1,23}""")
+    private val MUSIC_VIDEO_SUFFIX = Regex(
+        """[\s\-–—]+(?:official\s+)?(?:m\s*/\s*v|mv|music\s+video)\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
 
     // The commonest characters that differ between the two scripts, index for index.
     private const val TRADITIONAL = "愛嗎們這來個說對還經過時會為麼樣從張開關頭見點無車東長門問間題當發電話書聽讀寫畫龍鳳鳥魚馬風雲飛樂歡歲歷氣決準燈與傳隊陽陰險曉韓國學寧實寶將幾線給緊總處覺親習讓誰讚請謝邊進遠連選遲錄鐘鏡雙雜離靜韻響願顧顯驚體鬥齊齡憶懷戀淚歸夢獨雖難傷麗營藝幫帶帥幣幹廣應徹憂戰擁擇擔據數斷暫曆條機橋歐殘漢淺滿濃煙熱爭牆現環畢異療監盡盤眾確禮禍種積穩競筆節範簡紅約級純絕絲綠維網緣練縮繞繼續羅義聖聞職聯聰臉臺舊薩裡規視觀觸計訂許註評詞試誠該詳語誤課論謎謠講識變貓賓賞賢賴贈軟載較輕輸辦農運達違遞適邁郵鄉針鈴鋼錯錢鎖閉閒閃陣陸階隨雞項順須預領額顏類飄餘館驗髮鴻黃黨後殺藍銀鐵鎮嚴勵勞動務勝區協單賣買貴費資賽兒內兩劇剛創劍參擴隻聲屬層嶺島峽巔庫廳廢彈彎彌態懲懼戲戶擾擊攝敵斬晝暈朧檔櫃欄殼毀洶渦湧溫滾漲潔潤澀濕灣烏煩爺犧猶獎獵獸瑪疊瘋癡皺盞睜碼礦禪窮窩籠糧糾縱織繪纏罵翹腦膠艙艷蘭蘿蠟衛補裝複襯誘諒謊譜賬趕躍軌輝轉轟邏鄭醫釋銳鑒鑽閱闖闊隱霧靈靚頁頻顆飯飲餓驅驕驟髒魯鮮鯨鷹萬沒"
