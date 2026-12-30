@@ -264,6 +264,7 @@ private fun FarSettings(far: SongRoom.Far?) {
                 subtitle = stringResource(R.string.songroom_far_other_subtitle),
                 onClick = { sharing = SongRoom.serverSetupLink() },
             )
+            SongRoomServerScanRow()
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Trash,
@@ -278,6 +279,7 @@ private fun FarSettings(far: SongRoom.Far?) {
             subtitle = stringResource(R.string.songroom_far_none),
             onClick = { pasting = if (pasting == null) "" else null },
         )
+        SongRoomServerScanRow()
         val text = pasting ?: return@SettingsGroup
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             PillTextField(
