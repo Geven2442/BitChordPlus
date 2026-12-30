@@ -76,6 +76,7 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Upgrade
 import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.ui.haptics.Haptic
@@ -6907,8 +6908,8 @@ private fun UpdateDialogHost(
  * progress ticks only recompose this icon and not the whole screen: the state
  * is read here rather than in [BitChordApp].
  *
- * While the APK downloads, the arrow becomes a ring that fills with the percent
- * done.
+ * While the APK downloads, the arrow becomes a progress ring, then a check mark
+ * when the APK is ready to install.
  */
 @Composable
 private fun UpdateAvailableAction(version: String, onClick: () -> Unit) {
@@ -6931,6 +6932,12 @@ private fun UpdateAvailableAction(version: String, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
+        } else if (download is AppUpdateChecker.DownloadState.Ready) {
+            Icon(
+                Icons.Rounded.DownloadDone,
+                contentDescription = stringResource(R.string.update_ready_body, version),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         } else {
             Icon(
                 // An arrow rising out of a bar, not the
