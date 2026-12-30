@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.platform.LocalDensity
@@ -62,13 +63,14 @@ fun QrCode(
     foreground: Color = Color.Black,
     background: Color = Color.White,
     quietZone: Dp = 12.dp,
+    solid: Boolean = false,
 ) {
     val density = LocalDensity.current
     val sidePx = with(density) { (size - quietZone * 2).roundToPx() }
 
-    val image by produceState<ImageBitmap?>(null, content, sidePx, foreground) {
+    val image by produceState<ImageBitmap?>(null, content, sidePx, foreground, solid) {
         value = withContext(Dispatchers.Default) {
-            renderQr(content, sidePx, foreground, density)
+            renderQr(content, sidePx, foreground, density, solid)
         }
     }
 
@@ -85,6 +87,7 @@ fun QrCode(
             image?.let {
                 Image(
                     bitmap = it,
+                    filterQuality = if (solid) FilterQuality.None else FilterQuality.Low,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -105,14 +108,18 @@ private fun renderQr(
     sidePx: Int,
     foreground: Color,
     density: Density,
+    solid: Boolean,
 ): ImageBitmap? {
     if (sidePx <= 0 || content.isBlank()) return null
+    // Request the native module grid for solid codes. A larger request makes
+    // ZXing repeat modules, which the decorative style paints as separate dots.
+    val requestedSize = if (solid) 1 else QR_MATRIX_SIZE
     val matrix = runCatching {
         QRCodeWriter().encode(
             content,
             BarcodeFormat.QR_CODE,
-            QR_MATRIX_SIZE,
-            QR_MATRIX_SIZE,
+            requestedSize,
+            requestedSize,
             mapOf(
                 EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
                 // Ours, drawn as padding by the caller, so ZXing does not also
@@ -129,6 +136,24 @@ private fun renderQr(
     val image = ImageBitmap(sidePx, sidePx)
     val side = sidePx.toFloat()
     CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(side, side)) {
+        if (solid) {
+            // Adjacent modules share integer pixel edges so no background shows through.
+            val edges = IntArray(modules + 1) { (it * sidePx + modules / 2) / modules }
+            for (y in 0 until modules) {
+                for (x in 0 until modules) {
+                    if (!matrix[x, y]) continue
+                    drawRect(
+                        color = foreground,
+                        topLeft = Offset(edges[x].toFloat(), edges[y].toFloat()),
+                        size = Size(
+                            (edges[x + 1] - edges[x]).toFloat(),
+                            (edges[y + 1] - edges[y]).toFloat(),
+                        ),
+                    )
+                }
+            }
+            return@draw
+        }
         val cell = side / modules
         // Slightly smaller than the cell so neighbouring modules read as
         // separate dots rather than merging into a solid block, which is what

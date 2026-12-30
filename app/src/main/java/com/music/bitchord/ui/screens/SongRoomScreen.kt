@@ -234,7 +234,7 @@ private fun FarSettings(far: SongRoom.Far?) {
             title = { Text(stringResource(R.string.songroom_far_other)) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    QrCode(link, size = 232.dp, quietZone = 16.dp)
+                    QrCode(link, size = 232.dp, quietZone = 16.dp, solid = true)
                     Spacer(Modifier.height(14.dp))
                     Text(stringResource(R.string.songroom_far_other_text))
                 }
@@ -339,7 +339,7 @@ private fun ColumnScope.Invite(room: SongRoom.State) {
         Note(stringResource(R.string.songroom_no_network))
         return
     }
-    QrCode(link, modifier = Modifier.align(Alignment.CenterHorizontally), size = 232.dp, quietZone = 16.dp)
+    QrCode(link, modifier = Modifier.align(Alignment.CenterHorizontally), size = 232.dp, quietZone = 16.dp, solid = true)
     Spacer(Modifier.height(14.dp))
     Text(
         text = stringResource(
